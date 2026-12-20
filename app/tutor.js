@@ -244,7 +244,7 @@ function applyHTML(step) {
   if (step === 'done')
     return `<div class="grabber"></div><div class="done"><div class="tick">${ic('check')}</div><h2>Sent for review</h2><p>We check your grade, usually within 2 days. ${S.mine ? 'The class shows on your listing once it’s approved.' : 'Your tutor tabs open once you’re approved.'}</p><button class="btn primary block" data-act="closeSheet">Done</button></div>`;
   return `<div class="grabber"></div><div class="sh-head"><span class="rt"><b>${S.mine ? 'Add a class' : 'Become a tutor'}</b><span>Tutor classes you got an A or A- in.</span></span><button class="x" data-act="closeSheet" aria-label="Close">${ic('x')}</button></div>
-    ${S.mine ? '' : `<h3 class="sh-label">Your name</h3><input class="field" id="tName" placeholder="First and last name" value="${esc(TP.name)}" autocomplete="name">`}
+    ${S.mine || S.user.name ? '' : `<h3 class="sh-label">Your name</h3><input class="field" id="tName" placeholder="First and last name" value="${esc(TP.name)}" autocomplete="name">`}
     <h3 class="sh-label">Class</h3>${
       TP.cid
         ? `<button class="opt on picked" data-act="tClear"><span class="rt"><b>${esc(TP.cid)}</b><span>${esc(course(TP.cid).title)}</span></span>${ic('x')}</button>`

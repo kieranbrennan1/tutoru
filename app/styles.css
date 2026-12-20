@@ -56,6 +56,7 @@ textarea {
   position: fixed;
   inset: 0;
   overflow: hidden;
+  overflow: clip; /* the hidden tab bar sits below the frame: never let a tapped box slide the frame up to it */
   background: var(--bg);
   --top: env(safe-area-inset-top, 0px);
   --bot: env(safe-area-inset-bottom, 0px);
@@ -1434,6 +1435,36 @@ textarea.field {
 }
 .signin.verify {
   justify-content: flex-start;
+}
+
+/* welcome: Sign up and Log in */
+.authbtns {
+  margin-top: 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.signin.form {
+  min-height: auto;
+  justify-content: flex-start;
+  padding-top: 12px;
+}
+.signin.form h1 {
+  margin-top: 0;
+}
+.authform {
+  margin-top: 28px;
+}
+.namepair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.swap {
+  color: var(--accent);
+  font-weight: 600;
+  font-size: inherit;
 }
 
 /* "Show all" at the end of a long class list */

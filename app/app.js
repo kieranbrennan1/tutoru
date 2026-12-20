@@ -431,7 +431,24 @@ const CFG = window.TUTORU_CONFIG || {};
 const LIVE = !!(CFG.supabaseUrl && CFG.supabaseKey && CFG.emailReady);
 const CODE_LEN = CFG.codeLength || 6;
 const RESEND_WAIT = 60;
-const AUTH = { step: 'email', role: 'student', email: '', id: '', sentAt: 0, busy: false, err: '', testCode: '' };
+// mode: 'welcome' (Sign up / Log in buttons), 'signup' (name + school email) or 'login' (school email only).
+const AUTH = { mode: 'welcome', step: 'email', role: 'student', first: '', last: '', email: '', id: '', sentAt: 0, busy: false, err: '', testCode: '' };
+const fullName = () => `${AUTH.first.trim()} ${AUTH.last.trim()}`.trim();
+// The website's Log in and Sign up buttons open app/#login and app/#signup (#tutor = sign up as a tutor).
+function authFromLink() {
+  const h = location.hash.slice(1);
+  if (!['login', 'signup', 'tutor'].includes(h)) return;
+  AUTH.mode = h === 'login' ? 'login' : 'signup';
+  if (h === 'tutor') AUTH.role = 'tutor';
+  history.replaceState(null, '', location.pathname + location.search);
+}
+// Keeps what was typed when the screen redraws.
+function authKeep() {
+  for (const k of ['first', 'last', 'email']) {
+    const el = document.getElementById(k);
+    if (el) AUTH[k] = el.value;
+  }
+}
 let sb = null;
 function sbClient() {
   if (sb) return Promise.resolve(sb);
@@ -456,16 +473,20 @@ function authError(e) {
   const m = String((e && e.message) || e);
   if (/expired|invalid|token/i.test(m)) return 'That code is wrong or has expired. Use the newest email, or send a new code.';
   if (/after \d+ seconds|rate limit|too many/i.test(m)) return 'Too many tries. Wait a minute, then send a new code.';
+  if (/signups not allowed|user not found|otp_disabled/i.test(m)) return 'No TutorU account uses that email yet. Tap Sign up below.';
   if (/fetch|network|reach/i.test(m)) return "Couldn't reach the sign-in service. Check your connection and try again.";
   return m;
 }
 const MAIL = {
+  // Sign up makes the account (name and role go with it); Log in only works for an account that already exists.
   async send(email, role) {
     if (!LIVE) {
       AUTH.testCode = String(Math.floor(10 ** (CODE_LEN - 1) + Math.random() * 9 * 10 ** (CODE_LEN - 1)));
       return;
     }
-    const { error } = await (await sbClient()).auth.signInWithOtp({ email, options: { shouldCreateUser: true, data: { role } } });
+    const signup = AUTH.mode === 'signup';
+    const options = signup ? { shouldCreateUser: true, data: { role, first_name: AUTH.first.trim(), last_name: AUTH.last.trim(), name: fullName() } } : { shouldCreateUser: false };
+    const { error } = await (await sbClient()).auth.signInWithOtp({ email, options });
     if (error) throw error;
   },
   async verify(email, code) {
@@ -473,8 +494,12 @@ const MAIL = {
       if (code !== AUTH.testCode) throw new Error('invalid');
       return;
     }
-    const { error } = await (await sbClient()).auth.verifyOtp({ email, token: code, type: 'email' });
+    const c = await sbClient();
+    const { data, error } = await c.auth.verifyOtp({ email, token: code, type: 'email' });
     if (error) throw error;
+    // Someone who signs up with an email that already had an account still gets the name they just typed.
+    if (AUTH.mode === 'signup' && fullName() && data?.user?.user_metadata?.name !== fullName())
+      await c.auth.updateUser({ data: { first_name: AUTH.first.trim(), last_name: AUTH.last.trim(), name: fullName() } }).catch(() => {});
   },
   async signOut() {
     if (LIVE) await (await sbClient()).auth.signOut().catch(() => {});
@@ -492,30 +517,66 @@ setInterval(() => {
 
 function signin() {
   if (AUTH.step === 'code') return codeStep();
-  const who = AUTH.role === 'tutor';
+  if (AUTH.mode === 'signup') return signupStep();
+  if (AUTH.mode === 'login') return loginStep();
   return `<div class="signin onboard">
     <div>
       <img class="app-logo" src="icons/logo.svg" alt="TutorU">
       <h1>Find a tutor for any Ohio State class.</h1>
       <p class="lede">Every TA and tutor for your classes, in one place.</p>
       <div class="steps">
-        <div><span class="n">1</span><p><b>Confirm your Ohio State email</b><span>We email you a code, so only real Ohio State students and tutors get in.</span></p></div>
-        <div><span class="n">2</span><p><b>Pick your major and minor</b><span>We bring up the courses that go with them.</span></p></div>
-        <div><span class="n">3</span><p><b>${who ? 'Start tutoring' : 'Book a TA'}</b><span>${who ? 'Help students in classes you aced.' : 'Free office hours or a paid tutor.'}</span></p></div>
+        <div><span class="n">1</span><p><b>Sign up with your school email</b><span>We email you a code, so only real students and tutors get in.</span></p></div>
+        <div><span class="n">2</span><p><b>Add your classes</b><span>We bring up the TAs and tutors for each one.</span></p></div>
+        <div><span class="n">3</span><p><b>Book a time</b><span>Free office hours or a paid tutor.</span></p></div>
       </div>
     </div>
-    <div style="margin-top:28px">
+    <div class="authbtns">
+      <button class="btn primary block" data-act="authMode" data-m="signup">Sign up</button>
+      <button class="btn secondary block" data-act="authMode" data-m="login">Log in</button>
+    </div>
+  </div>`;
+}
+const authNav = () => `<div class="nav"><button class="back" data-act="authMode" data-m="welcome">${ic('chevron-left')}<span>Back</span></button><span class="nav-title"></span><span></span></div>`;
+function signupStep() {
+  const tutor = AUTH.role === 'tutor';
+  return `${authNav()}<div class="signin onboard form">
+    <div>
+      <h1>Create your account.</h1>
+      <p class="lede">${tutor ? 'Next you tell us the class you want to tutor.' : 'It takes a minute. No password needed.'}</p>
+    </div>
+    <div class="authform">
       <div class="seg role">${[
         ['student', "I'm a student"],
         ['tutor', "I'm a tutor"],
       ]
         .map(([k, l]) => `<button class="${AUTH.role === k ? 'on' : ''}" data-act="pickRole" data-r="${k}">${l}</button>`)
         .join('')}</div>
+      <div class="namepair">
+        <div><label class="fld-label" for="first">First name</label>
+        <input id="first" class="fld" placeholder="Brutus" value="${esc(AUTH.first)}" autocomplete="given-name" autocapitalize="words" spellcheck="false"></div>
+        <div><label class="fld-label" for="last">Last name</label>
+        <input id="last" class="fld" placeholder="Buckeye" value="${esc(AUTH.last)}" autocomplete="family-name" autocapitalize="words" spellcheck="false"></div>
+      </div>
       <label class="fld-label" for="email">Ohio State email</label>
       <input id="email" class="fld" type="email" inputmode="email" placeholder="buckeye.1@osu.edu" value="${esc(AUTH.email)}" autocapitalize="off" autocorrect="off" autocomplete="email" spellcheck="false">
       <p class="err" id="siErr">${esc(AUTH.err)}</p>
       <button class="btn primary block" data-act="sendCode" ${AUTH.busy ? 'disabled' : ''}>${AUTH.busy ? 'Sending...' : 'Email me a code'}</button>
-      <p class="fine">Only @osu.edu emails can sign in.</p>
+      <p class="fine">Already have an account? <button class="swap" data-act="authMode" data-m="login">Log in</button></p>
+    </div>
+  </div>`;
+}
+function loginStep() {
+  return `${authNav()}<div class="signin onboard form">
+    <div>
+      <h1>Welcome back.</h1>
+      <p class="lede">Log in with your Ohio State email. We'll send you a code.</p>
+    </div>
+    <div class="authform">
+      <label class="fld-label" for="email">Ohio State email</label>
+      <input id="email" class="fld" type="email" inputmode="email" placeholder="buckeye.1@osu.edu" value="${esc(AUTH.email)}" autocapitalize="off" autocorrect="off" autocomplete="email" spellcheck="false">
+      <p class="err" id="siErr">${esc(AUTH.err)}</p>
+      <button class="btn primary block" data-act="sendCode" ${AUTH.busy ? 'disabled' : ''}>${AUTH.busy ? 'Sending...' : 'Email me a code'}</button>
+      <p class="fine">New to TutorU? <button class="swap" data-act="authMode" data-m="signup">Sign up</button></p>
     </div>
   </div>`;
 }
@@ -728,9 +789,9 @@ function chat(id) {
     <form class="composer" data-form="send" data-id="${id}"><input placeholder="Message ${first(t)}" autocomplete="off"><button aria-label="Send">${ic('arrow-up')}</button></form></div>`;
 }
 function profile() {
-  const u = S.user.id;
+  const nm = S.user.name;
   return `<header class="lt"><h1>Profile</h1></header>
-    <div class="group me"><span class="av" style="--s:56px;background:var(--accent)">${esc(u[0].toUpperCase())}</span><span class="rt"><b>${esc(S.user.email)}</b><span>${ic('badge-check')}Email confirmed · Ohio State ${S.user.role === 'tutor' ? 'tutor' : 'student'}</span></span></div>
+    <div class="group me"><span class="av" style="--s:56px;background:var(--accent)">${esc(nm ? initials(nm) : S.user.id[0].toUpperCase())}</span><span class="rt"><b>${esc(nm || S.user.email)}</b><span>${ic('badge-check')}${nm ? esc(S.user.email) : 'Email confirmed'}</span></span></div>
     <h2 class="glabel">Your studies.</h2><div class="group">
       <button class="row kv" data-act="editYear"><span class="rt"><b>Year</b></span><span class="v">${esc(levelName() || 'Pick one')}</span>${ic('chevron-right', 'chev')}</button>
       <button class="row kv" data-act="editMajor"><span class="rt"><b>${isGrad() ? 'Program' : 'Major'}</b></span><span class="v">${esc(S.major || 'Pick one')}</span>${ic('chevron-right', 'chev')}</button>
@@ -809,16 +870,26 @@ function toast(msg, undo) {
 const backLabel = () => ({ classes: 'Classes', sessions: 'Sessions', messages: 'Messages', profile: 'Profile', today: 'Today', tmsgs: 'Messages', listing: 'My listing' })[S.tab] || 'Back';
 const titleOf = (el) => (el.querySelector('.class-head') ? el._args[0] : el.querySelector('.ta-head') ? first(T(el._args[0])) : backLabel());
 const ACT = {
+  authMode(d) {
+    authKeep();
+    Object.assign(AUTH, { mode: d.m, step: 'email', err: '' });
+    redrawTop();
+    document.getElementById(d.m === 'signup' ? 'first' : 'email')?.focus({ preventScroll: true });
+  },
   pickRole(d) {
+    authKeep();
     AUTH.role = d.r;
-    AUTH.email = document.getElementById('email').value;
     AUTH.err = '';
     redrawTop();
   },
   async sendCode() {
     if (AUTH.busy) return;
-    const box = document.getElementById('email');
-    if (box) AUTH.email = box.value;
+    authKeep();
+    if (AUTH.mode === 'signup' && (!AUTH.first.trim() || !AUTH.last.trim())) {
+      AUTH.err = 'Add your first and last name.';
+      redrawTop();
+      return document.getElementById(AUTH.first.trim() ? 'last' : 'first')?.focus({ preventScroll: true });
+    }
     const ok = osuEmail(AUTH.email);
     if (!ok) {
       AUTH.err = 'Use your Ohio State email, like buckeye.1@osu.edu';
@@ -833,7 +904,7 @@ const ACT = {
       Object.assign(AUTH, { busy: false, err: authError(e) });
     }
     redrawTop();
-    document.getElementById(AUTH.step === 'code' ? 'code' : 'email')?.focus();
+    document.getElementById(AUTH.step === 'code' ? 'code' : 'email')?.focus({ preventScroll: true });
   },
   resendCode() {
     if (waitLeft()) return;
@@ -858,12 +929,13 @@ const ACT = {
     } catch (e) {
       Object.assign(AUTH, { busy: false, err: authError(e) });
       redrawTop();
-      document.getElementById('code')?.focus();
+      document.getElementById('code')?.focus({ preventScroll: true });
       return;
     }
+    const signup = AUTH.mode === 'signup';
     S = fresh();
-    S.user = { id: AUTH.id, email: AUTH.email, role: AUTH.role, verified: true };
-    Object.assign(AUTH, { step: 'email', busy: false, err: '', email: '', testCode: '' });
+    S.user = { id: AUTH.id, email: AUTH.email, role: AUTH.role, name: signup ? fullName() : '', verified: true };
+    Object.assign(AUTH, { mode: 'welcome', step: 'email', busy: false, err: '', first: '', last: '', email: '', testCode: '' });
     if (LIVE)
       try {
         await DB.load();
@@ -873,6 +945,8 @@ const ACT = {
       }
     save();
     start();
+    // A new tutor goes straight on to their tutor details: the class, their grade, price and a few lines about them.
+    if (signup && tutorView() && !S.mine && !S.tutor) setTimeout(() => ACT.becomeTutor(), 350);
   },
   pickLevel(d) {
     LEVEL = d.v;
@@ -1055,7 +1129,7 @@ const ACT = {
     changed();
   },
   becomeTutor() {
-    TP = { name: '', cid: '', grade: 'A', rate: 20, bio: '', err: '' };
+    TP = { name: S.user.name || '', cid: '', grade: 'A', rate: 20, bio: '', err: '' };
     openSheet(applyHTML());
   },
   signout() {
@@ -1063,6 +1137,7 @@ const ACT = {
     DB.stop();
     S = fresh();
     save();
+    AUTH.mode = 'welcome';
     setRoot(signin);
   },
 };
@@ -1076,6 +1151,8 @@ document.addEventListener('click', (e) => {
   ACT[a.dataset.act] && ACT[a.dataset.act](a.dataset, a);
 });
 document.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && e.target.id === 'first') document.getElementById('last')?.focus({ preventScroll: true });
+  if (e.key === 'Enter' && e.target.id === 'last') document.getElementById('email')?.focus({ preventScroll: true });
   if (e.key === 'Enter' && e.target.id === 'email') ACT.sendCode();
   if (e.key === 'Enter' && e.target.id === 'code') ACT.verifyCode();
 });
@@ -1283,7 +1360,7 @@ const DB = {
     }));
     if (!p.data) throw new Error('No profile for this account');
     const pr = p.data;
-    S.user = { id: pr.email.split('@')[0], email: pr.email, role: pr.role, verified: true };
+    S.user = { id: pr.email.split('@')[0], email: pr.email, role: pr.role, name: session.user.user_metadata?.name || '', verified: true };
     S.admin = !!pr.is_admin;
     S.major = pr.major || null;
     S.minor = pr.major ? pr.minor : undefined;
@@ -1418,5 +1495,6 @@ Object.assign(DB, TUTOR_DB);
       console.error(e);
     }
   }
+  if (!S.user) authFromLink();
   start();
 })();
