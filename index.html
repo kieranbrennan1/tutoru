@@ -197,6 +197,12 @@ html.locked { overflow: hidden; }
 textarea.in { height: 100px; padding: 13px 16px; resize: vertical; line-height: 1.45; }
 .in.code { text-align: center; letter-spacing: .45em; font-size: 26px; font-weight: 600; height: 60px; }
 .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.pwbox { position: relative; }
+.pwbox .in { padding-right: 70px; }
+.eye { position: absolute; right: 8px; top: 8px; height: 36px; padding: 0 12px; border-radius: 10px; color: var(--muted); font-size: 14px; font-weight: 600; }
+.eye:hover { color: var(--ink); background: var(--chip); }
+.forgot { text-align: right; margin-top: 10px; font-size: 14.5px; }
+.forgot button { color: var(--red); font-weight: 600; }
 .aerr { color: var(--red); font-size: 14.5px; min-height: 22px; margin: 12px 0 8px; }
 .card .go { width: 100%; height: 54px; font-size: 16px; }
 .card .go[disabled] { opacity: .5; pointer-events: none; }
@@ -459,15 +465,17 @@ textarea.in { height: 100px; padding: 13px 16px; resize: vertical; line-height: 
 <script src="app/config.js"></script>
 <script>
 /* ---------- Log in and Sign up, on the website ----------
-   Sign up: student or tutor, first and last name, school email, then the 6-digit code we email. Tutors then give their class,
-   grade, price and a few lines about them (sent to Kieran for review). Log in: email and code, only for an account that exists.
+   Sign up: student or tutor, first and last name, school email and a password, then the 6-digit code we email (proves the email
+   is theirs; the password is saved only after that). Tutors then give their class, grade, price and a few lines about them (sent to
+   Kieran for review). Log in: email and password. Forgot password: a code to the email, then a new password.
+   Nothing is selected when the window opens, so Chrome only offers saved names and emails once you click a box.
    The sign-in is saved for this whole site, so the app at app/ opens already signed in. */
 (() => {
   const CFG = window.TUTORU_CONFIG || {};
   const LIVE = !!(CFG.supabaseUrl && CFG.supabaseKey && CFG.emailReady);
   const LEN = CFG.codeLength || 6, WAIT = 60, APP = 'app/', KEY = 'officehours-v1';
   const RATES = [0, 10, 15, 20, 25, 30];
-  const A = { view: 'signup', mode: 'signup', role: 'student', first: '', last: '', email: '', id: '', err: '', busy: false, sentAt: 0, testCode: '',
+  const A = { view: 'signup', mode: 'signup', role: 'student', first: '', last: '', email: '', pw: '', showPw: false, id: '', err: '', busy: false, sentAt: 0, testCode: '',
     cid: '', grade: 'A', rate: 20, bio: '', find: '' };
   const box = document.getElementById('auth'), card = document.getElementById('authCard');
   const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -493,6 +501,10 @@ textarea.in { height: 100px; padding: 13px 16px; resize: vertical; line-height: 
   };
   const why = (e) => {
     const m = String((e && e.message) || e);
+    if (/invalid login credentials/i.test(m)) return 'That email or password is wrong. Try again, or tap Forgot password.';
+    if (/email not confirmed/i.test(m)) return 'Confirm your email first: tap Forgot password and we\'ll send you a code.';
+    if (/different from the old password/i.test(m)) return 'Use a password you haven\'t used here before.';
+    if (/password should be|weak password/i.test(m)) return 'Use at least 8 characters for your password.';
     if (/signups not allowed|user not found|otp_disabled/i.test(m)) return 'No TutorU account uses that email yet. Sign up instead.';
     if (/expired|invalid|token/i.test(m)) return 'That code is wrong or has expired. Use the newest email, or send a new code.';
     if (/after \d+ seconds|rate limit|too many/i.test(m)) return 'Too many tries. Wait a minute, then send a new code.';
@@ -502,25 +514,35 @@ textarea.in { height: 100px; padding: 13px 16px; resize: vertical; line-height: 
   const waitLeft = () => Math.max(0, WAIT - Math.floor((Date.now() - A.sentAt) / 1000));
   setInterval(() => { const b = $('aResend'); if (b) { b.disabled = !!waitLeft(); b.textContent = waitLeft() ? `Resend code in ${waitLeft()}s` : 'Resend code'; } }, 1000);
 
-  const keep = () => { for (const k of ['first', 'last', 'email', 'bio']) { const el = $('a_' + k); if (el) A[k] = el.value; } };
+  const keep = () => { for (const k of ['first', 'last', 'email', 'pw', 'bio']) { const el = $('a_' + k); if (el) A[k] = el.value; } };
   const head = (title, sub, back) => `${back ? `<button class="back" data-a="back" data-v="${back}">‹ Back</button>` : ''}<button class="x" data-a="close" aria-label="Close"></button>
     <h2 id="authTitle">${title}</h2>${sub ? `<p class="sub">${sub}</p>` : ''}`;
   const err = () => `<p class="aerr" role="alert">${esc(A.err)}</p>`;
   const emailField = () => `<label class="fl" for="a_email">School email</label>
     <input class="in" id="a_email" type="email" inputmode="email" placeholder="name.1@osu.edu" value="${esc(A.email)}" autocomplete="email" autocapitalize="off" spellcheck="false">`;
 
+  const pwField = (label, auto, ph) => `<label class="fl" for="a_pw">${label}</label>
+    <div class="pwbox"><input class="in" id="a_pw" type="${A.showPw ? 'text' : 'password'}" placeholder="${ph}" value="${esc(A.pw)}" autocomplete="${auto}" spellcheck="false">
+    <button type="button" class="eye" data-a="show">${A.showPw ? 'Hide' : 'Show'}</button></div>`;
   const VIEWS = {
-    signup: () => `${head('Create your <em>account.</em>', A.role === 'tutor' ? 'Then tell us the class you want to tutor.' : 'No password. We email you a code.')}
+    signup: () => `${head('Create your <em>account.</em>', A.role === 'tutor' ? 'Then tell us the class you want to tutor.' : 'We email you a code to confirm it’s you.')}
       <div class="role">${[['student', "I'm a student"], ['tutor', "I'm a tutor"]].map(([k, l]) => `<button class="${A.role === k ? 'on' : ''}" data-a="role" data-v="${k}">${l}</button>`).join('')}</div>
       <div class="duo"><div><label class="fl" for="a_first">First name</label><input class="in" id="a_first" placeholder="First" value="${esc(A.first)}" autocomplete="given-name"></div>
       <div><label class="fl" for="a_last">Last name</label><input class="in" id="a_last" placeholder="Last" value="${esc(A.last)}" autocomplete="family-name"></div></div>
-      ${emailField()}${err()}
+      ${emailField()}${pwField('Password', 'new-password', 'At least 8 characters')}${err()}
       <button class="pill red go" data-a="send" ${A.busy ? 'disabled' : ''}>${A.busy ? 'Sending…' : 'Email me a code'}</button>
       <p class="alt">Already have an account? <button data-a="mode" data-v="login">Log in</button></p>`,
-    login: () => `${head('Welcome <em>back.</em>', "We'll email a code to your school email.")}
-      ${emailField()}${err()}
-      <button class="pill red go" data-a="send" ${A.busy ? 'disabled' : ''}>${A.busy ? 'Sending…' : 'Email me a code'}</button>
+    login: () => `${head('Welcome <em>back.</em>', 'Log in with your school email and password.')}
+      ${emailField()}${pwField('Password', 'current-password', 'Your password')}
+      <p class="forgot"><button data-a="mode" data-v="reset">Forgot password?</button></p>${err()}
+      <button class="pill red go" data-a="login" ${A.busy ? 'disabled' : ''}>${A.busy ? 'Logging in…' : 'Log in'}</button>
       <p class="alt">New to TutorU? <button data-a="mode" data-v="signup">Sign up</button></p>`,
+    reset: () => `${head('Reset your <em>password.</em>', "We'll email you a code, then you make a new password.", 'login')}
+      ${emailField()}${err()}
+      <button class="pill red go" data-a="send" ${A.busy ? 'disabled' : ''}>${A.busy ? 'Sending…' : 'Email me a code'}</button>`,
+    newpw: () => `${head('Make a new <em>password.</em>', `For <b>${esc(A.email)}</b>.`)}
+      ${pwField('New password', 'new-password', 'At least 8 characters')}${err()}
+      <button class="pill red go" data-a="savepw" ${A.busy ? 'disabled' : ''}>${A.busy ? 'Saving…' : 'Save and log in'}</button>`,
     code: () => `${head('Check your <em>email.</em>', `We sent a ${LEN}-digit code to <b>${esc(A.email)}</b>. It can take a minute, so check Junk too.`, A.mode)}
       <label class="fl" for="a_code">Code</label>
       <input class="in code" id="a_code" inputmode="numeric" maxlength="${LEN}" placeholder="${'0'.repeat(LEN)}" autocomplete="one-time-code">${err()}
@@ -542,7 +564,7 @@ textarea.in { height: 100px; padding: 13px 16px; resize: vertical; line-height: 
       <h2 id="authTitle">Sent for <em>review.</em></h2><p class="sub">We check your grade, usually within 2 days. Your tutor tabs open in the app once you're approved.</p>
       <a class="pill red go" href="${APP}">Open TutorU<span class="ar">→</span></a></div>`,
   };
-  const FOCUS = { signup: 'a_first', login: 'a_email', code: 'a_code', tutor: 'a_find' };
+  const FOCUS = { code: 'a_code' }; // never a name, email or password box: Chrome's saved suggestions show only when they click one
   const draw = (focus) => {
     card.innerHTML = `<div class="step">${VIEWS[A.view]()}</div>`;
     const f = focus || FOCUS[A.view];
@@ -551,7 +573,7 @@ textarea.in { height: 100px; padding: 13px 16px; resize: vertical; line-height: 
   };
   const open = (mode) => {
     if (signedIn()) return (location.href = APP);
-    Object.assign(A, { view: mode, mode, err: '' });
+    Object.assign(A, { view: mode, mode, err: '', pw: '', showPw: false });
     if (mode === 'tutor') Object.assign(A, { view: 'signup', mode: 'signup', role: 'tutor' });
     draw();
     document.documentElement.classList.add('locked');
@@ -563,21 +585,22 @@ textarea.in { height: 100px; padding: 13px 16px; resize: vertical; line-height: 
   const handOff = (tutor) => localStorage.setItem(KEY, JSON.stringify({ user: { id: A.id, email: A.email, role: A.mode === 'signup' ? A.role : 'student', name: fullName(), verified: true }, tutor }));
 
   const ACT = {
-    close, mode: (d) => { keep(); A.mode = d.v; A.view = d.v; A.err = ''; draw(); },
+    close, mode: (d) => { keep(); A.mode = d.v; A.view = d.v; A.err = ''; A.pw = ''; A.showPw = false; draw(); },
     back: (d) => { keep(); A.view = d.v; A.err = ''; draw(); },
     role: (d) => { keep(); A.role = d.v; A.err = ''; draw(); },
     async send() {
       if (A.busy) return;
       keep();
-      if (A.mode === 'signup' && (!A.first.trim() || !A.last.trim())) { A.err = 'Add your first and last name.'; return draw(A.first.trim() ? 'a_last' : 'a_first'); }
+      if (A.mode === 'signup' && (!A.first.trim() || !A.last.trim())) { A.err = 'Add your first and last name.'; return draw(); }
       const ok = schoolEmail(A.email);
-      if (!ok) { A.err = 'Use your Ohio State email, like name.1@osu.edu. More colleges are coming soon.'; return draw('a_email'); }
+      if (!ok) { A.err = 'Use your Ohio State email, like name.1@osu.edu. More colleges are coming soon.'; return draw(); }
+      if (A.mode === 'signup' && A.pw.length < 8) { A.err = 'Use at least 8 characters for your password.'; return draw(); }
       Object.assign(A, ok, { busy: true, err: '' }); draw();
       try {
         if (LIVE) {
           const options = A.mode === 'signup'
             ? { shouldCreateUser: true, data: { role: A.role, first_name: A.first.trim(), last_name: A.last.trim(), name: fullName() } }
-            : { shouldCreateUser: false };
+            : { shouldCreateUser: false }; // reset: only for an account that exists
           const { error } = await (await client()).auth.signInWithOtp({ email: A.email, options });
           if (error) throw error;
         } else A.testCode = String(Math.floor(10 ** (LEN - 1) + Math.random() * 9 * 10 ** (LEN - 1)));
@@ -597,17 +620,52 @@ textarea.in { height: 100px; padding: 13px 16px; resize: vertical; line-height: 
           const { data, error } = await c.auth.verifyOtp({ email: A.email, token: code, type: 'email' });
           if (error) throw error;
           const meta = (data && data.user && data.user.user_metadata) || {};
-          if (A.mode === 'signup' && meta.name !== fullName())
-            await c.auth.updateUser({ data: { first_name: A.first.trim(), last_name: A.last.trim(), name: fullName() } }).catch(() => {});
-          if (A.mode === 'login') { A.first = meta.first_name || ''; A.last = meta.last_name || ''; }
+          // the email is theirs: now save their password (and name) on the account
+          if (A.mode === 'signup') {
+            const { error: e2 } = await c.auth.updateUser({ password: A.pw, data: { first_name: A.first.trim(), last_name: A.last.trim(), name: fullName() } });
+            if (e2 && !/different from the old password/i.test(e2.message)) throw e2;
+          } else { A.first = meta.first_name || ''; A.last = meta.last_name || ''; }
         } else if (code !== A.testCode) throw new Error('invalid');
       } catch (e) { Object.assign(A, { busy: false, err: why(e) }); draw(); return; }
       A.busy = false;
+      A.pw = A.mode === 'signup' ? '' : A.pw;
+      if (A.mode === 'reset') { A.pw = ''; A.view = 'newpw'; return draw(); }
       handOff(null);
-      if (A.mode === 'login') return (location.href = APP);
       A.view = A.role === 'tutor' ? 'tutor' : 'student';
       if (A.view === 'tutor') loadCourses();
       draw();
+    },
+    show() { keep(); A.showPw = !A.showPw; draw(); const p = $('a_pw'); if (p) { p.focus({ preventScroll: true }); p.setSelectionRange(p.value.length, p.value.length); } },
+    async login() {
+      if (A.busy) return;
+      keep();
+      const ok = schoolEmail(A.email);
+      if (!ok) { A.err = 'Use your Ohio State email, like name.1@osu.edu.'; return draw(); }
+      if (!A.pw) { A.err = 'Type your password.'; return draw(); }
+      Object.assign(A, ok, { busy: true, err: '' }); draw();
+      try {
+        if (LIVE) {
+          const { data, error } = await (await client()).auth.signInWithPassword({ email: A.email, password: A.pw });
+          if (error) throw error;
+          const meta = (data && data.user && data.user.user_metadata) || {};
+          A.first = meta.first_name || ''; A.last = meta.last_name || '';
+        }
+      } catch (e) { Object.assign(A, { busy: false, err: why(e) }); return draw(); }
+      A.pw = '';
+      handOff(null);
+      location.href = APP;
+    },
+    async savepw() {
+      if (A.busy) return;
+      keep();
+      if (A.pw.length < 8) { A.err = 'Use at least 8 characters for your password.'; return draw(); }
+      A.busy = true; A.err = ''; draw();
+      try {
+        if (LIVE) { const { error } = await (await client()).auth.updateUser({ password: A.pw }); if (error) throw error; }
+      } catch (e) { Object.assign(A, { busy: false, err: why(e) }); return draw(); }
+      A.pw = '';
+      handOff(null);
+      location.href = APP;
     },
     unpick() { keep(); A.cid = ''; A.find = ''; draw(); },
     pick(d) { keep(); A.cid = d.v; A.err = ''; draw('a_bio'); },
@@ -658,7 +716,8 @@ textarea.in { height: 100px; padding: 13px 16px; resize: vertical; line-height: 
     const id = e.target.id;
     if (id === 'a_first') return $('a_last').focus();
     if (id === 'a_last') return $('a_email').focus();
-    if (id === 'a_email') ACT.send();
+    if (id === 'a_email') return A.view === 'signup' || A.view === 'login' ? $('a_pw').focus() : ACT.send();
+    if (id === 'a_pw') return A.view === 'login' ? ACT.login() : A.view === 'newpw' ? ACT.savepw() : ACT.send();
     if (id === 'a_code') ACT.verify();
   });
   card.addEventListener('input', (e) => {
