@@ -95,7 +95,7 @@ h1 { font-size: clamp(44px, 6vw, 88px); line-height: 1; }
 
 /* how it works */
 .how { padding: 70px 0 80px; }
-.box { margin-top: 36px; border-radius: 36px; background: var(--paper); box-shadow: 0 0 0 1px var(--line), 0 40px 80px -50px rgba(0, 0, 0, .25); display: grid; grid-template-columns: 1.15fr .85fr; overflow: hidden; }
+.box { margin-top: 36px; border-radius: 36px; background: var(--paper); box-shadow: 0 0 0 1px var(--line), 0 40px 80px -50px rgba(0, 0, 0, .25); display: grid; grid-template-columns: 1fr 1fr; overflow: hidden; }
 .tabs { padding: 34px; display: grid; grid-template-rows: repeat(3, 1fr); gap: 12px; }
 .tab { position: relative; overflow: hidden; text-align: left; padding: 30px 34px; border-radius: 26px; display: flex; flex-direction: column; justify-content: center; transition: background .4s var(--ease), transform .4s var(--ease); }
 .tab:hover { background: color-mix(in srgb, var(--red) 3%, var(--paper)); }
@@ -105,26 +105,40 @@ h1 { font-size: clamp(44px, 6vw, 88px); line-height: 1; }
 .tab.on { background: var(--t1); }
 .tab.on h3 span { background: var(--red); color: #fff; transform: scale(1.08); }
 .tab.on p { max-height: 120px; opacity: 1; transform: none; margin-top: 10px; }
-.shot { position: relative; background: linear-gradient(160deg, var(--t1), var(--t2)); display: flex; align-items: center; justify-content: center; padding: 44px 0; overflow: hidden; }
-.shot::before { content: ""; position: absolute; width: 380px; height: 380px; border-radius: 50%; background: radial-gradient(color-mix(in srgb, var(--red) 16%, transparent), transparent 70%); filter: blur(10px); }
+.shot { position: relative; background: linear-gradient(160deg, var(--t1), var(--t2)); display: flex; align-items: center; justify-content: center; padding: 40px 34px; overflow: hidden; }
+.shot::before { content: ""; position: absolute; width: 460px; height: 460px; border-radius: 50%; background: radial-gradient(color-mix(in srgb, var(--red) 14%, transparent), transparent 70%); filter: blur(10px); }
 
-/* iPhone: titanium rim, side buttons, Dynamic Island, status bar, home bar */
-.iphone { position: relative; width: 258px; padding: 11px; border-radius: 50px; background: linear-gradient(145deg, #4a4a4f, #1c1c1f 30%, #2b2b2f 70%, #48484d);
-  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .14), 0 50px 80px -34px rgba(20, 10, 15, .55), 0 18px 30px -18px rgba(0, 0, 0, .35); }
-.iphone::before, .iphone::after { content: ""; position: absolute; width: 4px; border-radius: 2px; background: #2a2a2e; }
-.iphone::before { left: -3px; top: 118px; height: 56px; box-shadow: 0 -46px 0 -12px #2a2a2e, 0 70px 0 0 #2a2a2e; }
-.iphone::after { right: -3px; top: 150px; height: 82px; }
-.screen { position: relative; border-radius: 40px; overflow: hidden; background: #fff; box-shadow: 0 0 0 4px #050505; display: flex; flex-direction: column; }
-.status { position: relative; height: 44px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 6px 16px 0 26px; font: 600 14px/1 -apple-system, "SF Pro Text", system-ui, sans-serif; color: #000; }
-.status .icons { display: flex; gap: 4px; align-items: center; }
-.status svg { height: 9px; width: auto; }
-.island { position: absolute; left: 50%; top: 10px; translate: -50% 0; width: 68px; height: 21px; border-radius: 20px; background: #000; z-index: 3; }
-.island::after { content: ""; position: absolute; right: 9px; top: 8px; width: 9px; height: 9px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #2b3a55, #0a0d14 60%); }
-.view { position: relative; aspect-ratio: 647 / 1401; flex: none; }
-.view img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top; opacity: 0; transform: translateY(14px) scale(.985); transition: opacity .55s var(--ease), transform .7s var(--ease); }
-.view img.on { opacity: 1; transform: none; }
-.homebar { height: 22px; flex: none; display: grid; place-items: center; background: #fff; }
-.homebar::after { content: ""; width: 104px; height: 5px; border-radius: 3px; background: #111; }
+/* how it works: each step shows the website itself (no phone), drawn in the site's own look */
+.stage { position: relative; width: 100%; max-width: 470px; display: grid; }
+.prev { grid-area: 1 / 1; align-self: center; background: var(--paper); border-radius: 26px; padding: 28px 28px 26px; pointer-events: none; user-select: none;
+  box-shadow: 0 40px 80px -40px rgba(40, 15, 20, .45), 0 0 0 1px rgba(255, 255, 255, .8), inset 0 0 0 1px var(--line);
+  opacity: 0; transform: translateY(16px) scale(.98); transition: opacity .5s var(--ease), transform .7s var(--ease); }
+.prev.on { opacity: 1; transform: none; }
+.prev h4 { font: 600 30px/1.05 var(--fh); letter-spacing: -.02em; }
+.prev h4 em { font-style: italic; font-weight: 500; color: var(--em); }
+.prev .pe { color: var(--red); font-weight: 600; font-size: 11.5px; letter-spacing: .14em; text-transform: uppercase; margin-bottom: 8px; }
+.prev .ps { color: var(--muted); font-size: 14px; margin-top: 6px; }
+.prev .role { margin: 18px 0 4px; } .prev .role button { height: 34px; font-size: 13px; }
+.prev .fl { font-size: 12px; margin: 12px 0 5px; }
+.prev .in { height: 40px; font-size: 14px; border-radius: 11px; display: flex; align-items: center; color: var(--ink); }
+.prev .in.ph { color: color-mix(in srgb, var(--ink) 35%, #fff); }
+.prev .go { width: 100%; height: 44px; font-size: 14px; margin-top: 18px; }
+.prev .bar { height: 4px; border-radius: 4px; background: var(--chip); margin: 0 0 16px; overflow: hidden; } .prev .bar i { display: block; height: 100%; width: 100%; background: var(--red); border-radius: inherit; }
+.prev .ctl { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; }
+.mini { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: #fff; box-shadow: inset 0 0 0 1px var(--line); font-size: 12.5px; line-height: 1.25; color: var(--muted); }
+.mini b { display: block; color: var(--ink); font-size: 13px; }
+.mini .ck { width: 22px; height: 22px; flex: none; margin-left: auto; border-radius: 50%; background: var(--chip); position: relative; }
+.mini .ck::before, .mini .ck::after { content: ""; position: absolute; left: 50%; top: 50%; width: 9px; height: 2px; border-radius: 2px; background: var(--ink); transform: translate(-50%, -50%); }
+.mini .ck::after { transform: translate(-50%, -50%) rotate(90deg); }
+.mini.on { background: var(--t1); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--red) 45%, transparent); }
+.mini.on .ck { background: var(--red); } .mini.on .ck::before { width: 9px; height: 5px; background: none; border: solid #fff; border-width: 0 0 2px 2px; border-radius: 0; transform: translate(-50%, -70%) rotate(-45deg); } .mini.on .ck::after { display: none; }
+.prev .pfoot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; font-size: 13px; color: var(--muted); }
+.prev .pfoot .pill { height: 38px; padding: 0 16px; font-size: 13px; }
+.who { display: flex; gap: 14px; align-items: center; }
+.who .av { width: 52px; height: 52px; flex: none; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--gold) 34%, var(--paper)); color: var(--goldink); font: 600 20px/1 var(--fh); }
+.who b { display: block; font: 600 22px/1.1 var(--fh); letter-spacing: -.01em; }
+.who span { color: var(--muted); font-size: 13px; }
+.prev .chips { gap: 6px; } .prev .chips button { height: 32px; padding: 0 12px; font-size: 13px; }
 
 /* students and tutors */
 .pair { padding: 0 0 80px; }
@@ -230,6 +244,111 @@ textarea.in { height: 100px; padding: 13px 16px; resize: vertical; line-height: 
 @keyframes pop { from { transform: scale(.6); opacity: 0; } }
 .done h2 { padding: 0; }
 .done .go { margin-top: 28px; }
+
+/* after sign up: undergrad or grad, year, major, minor, classes, as a wide website window (not the phone app) */
+.card.wide { width: min(1040px, 100%); padding: 0; overflow: hidden; transition: transform .55s var(--ease), width .45s var(--ease); }
+.card.wide.tall { height: min(760px, calc(100svh - 40px)); }
+.card.wide .step { height: 100%; display: flex; flex-direction: column; }
+.card.wide:not(.tall) .sbody { overflow: visible; padding-bottom: 44px; }
+.card .still { animation: none; }
+.shead { position: relative; flex: none; padding: 30px 44px 22px; }
+.shead .x { top: 22px; right: 22px; }
+.prog { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; padding-right: 50px; }
+.prog .back { position: static; flex: none; }
+.steps { list-style: none; display: flex; gap: 8px; flex-wrap: wrap; }
+.steps li { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px 0 6px; border-radius: 999px; background: var(--chip); color: var(--muted); font-weight: 600; font-size: 14px; transition: background .4s, color .4s; }
+.steps li span { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--paper); font-size: 12.5px; }
+.steps li.did { color: var(--ink); } .steps li.did span { background: var(--ink); color: #fff; }
+.steps li.now { background: var(--red); color: #fff; box-shadow: 0 10px 22px -12px var(--red); } .steps li.now span { background: #fff; color: var(--red); }
+.card.wide h2 { font-size: clamp(42px, 5vw, 64px); padding-right: 40px; animation: headin .6s var(--ease); }
+.card .still h2 { animation: none; }
+@keyframes headin { from { opacity: 0; transform: translateX(-18px); } }
+.shead .sub { margin-top: 8px; }
+.sbody { flex: 1; min-height: 0; padding: 0 44px 34px; overflow: auto; }
+.sbody.split { display: grid; gap: 26px; overflow: hidden; padding-bottom: 0; }
+.scroll { overflow: auto; min-height: 0; padding-bottom: 30px; overscroll-behavior: contain; }
+/* undergrad or grad */
+.lv { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.opt { position: relative; text-align: left; padding: 30px 30px 28px; border-radius: 26px; background: #fff; box-shadow: inset 0 0 0 1px var(--line); transition: background .3s, box-shadow .3s, transform .4s var(--ease); }
+.opt:hover { transform: translateY(-3px); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 30%, transparent), 0 20px 40px -26px rgba(40, 15, 20, .4); }
+.opt b { display: block; font: 600 34px/1 var(--fh); letter-spacing: -.02em; }
+.opt span { display: block; color: var(--muted); margin-top: 10px; font-size: 16px; }
+.opt::after { content: ""; position: absolute; top: 24px; right: 24px; width: 26px; height: 26px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--line); transition: background .3s, box-shadow .3s; }
+.opt.on { background: var(--t1); box-shadow: inset 0 0 0 2px var(--red); }
+.opt.on::after { background: var(--red) radial-gradient(circle, #fff 0 4px, transparent 5px); box-shadow: none; }
+.yq { font: 600 26px/1.1 var(--fh); letter-spacing: -.01em; margin: 34px 0 14px; animation: stepin .5s var(--ease); }
+.yrs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; animation: stepin .55s var(--ease); }
+.yrs button { height: 74px; border-radius: 20px; background: #fff; box-shadow: inset 0 0 0 1px var(--line); font-weight: 600; font-size: 17px; transition: background .25s, color .25s, box-shadow .25s, transform .35s var(--ease); }
+.yrs button:hover { transform: translateY(-2px); box-shadow: inset 0 0 0 1px var(--ink); }
+.yrs button.on { background: var(--red); color: #fff; box-shadow: none; }
+/* major and minor: areas on the left, that area's programs on the right */
+.find { position: relative; flex: none; margin: 0 44px 18px; }
+.find .in { padding-left: 46px; }
+.find::before { content: ""; position: absolute; left: 17px; top: 17px; width: 13px; height: 13px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--muted); }
+.find::after { content: ""; position: absolute; left: 27px; top: 31px; width: 7px; height: 2px; border-radius: 2px; background: var(--muted); transform: rotate(45deg); }
+.sbody.areas { grid-template-columns: 270px 1fr; }
+.alist { display: flex; flex-direction: column; gap: 2px; }
+.alist button { display: flex; justify-content: space-between; align-items: center; gap: 10px; text-align: left; padding: 11px 14px; border-radius: 12px; font-weight: 600; font-size: 15px; color: var(--muted); transition: background .25s, color .25s; }
+.alist button span { font-weight: 500; font-size: 13px; opacity: .8; }
+.alist button:hover { background: var(--chip); color: var(--ink); }
+.alist button.on { background: var(--ink); color: #fff; }
+.plist { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-content: start; }
+.plist .lbl { grid-column: 1 / -1; color: var(--muted); font-size: 13px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; margin: 4px 0 2px; }
+.prog-b { display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; min-height: 58px; padding: 10px 16px; border-radius: 16px; background: #fff; box-shadow: inset 0 0 0 1px var(--line); font-weight: 600; font-size: 15.5px; line-height: 1.25; transition: background .25s, box-shadow .25s, transform .3s var(--ease); }
+.prog-b small { display: block; color: var(--muted); font-weight: 500; font-size: 13px; margin-top: 2px; }
+.prog-b:hover { transform: translateY(-2px); box-shadow: inset 0 0 0 1px var(--ink); }
+.prog-b.on { background: var(--t1); box-shadow: inset 0 0 0 2px var(--red); }
+.prog-b .ar2 { color: var(--red); opacity: 0; transform: translateX(-4px); transition: opacity .25s, transform .3s var(--ease); }
+.prog-b:hover .ar2, .prog-b.on .ar2 { opacity: 1; transform: none; }
+.empty2 { grid-column: 1 / -1; color: var(--muted); padding: 20px 4px; }
+.nominor { flex: none; padding: 0 44px 16px; }
+/* classes: tiles on the left, your classes on the right */
+.sbody.cls { grid-template-columns: 1fr 300px; }
+.sec { margin-bottom: 26px; }
+.sec h5 { font: 600 22px/1.15 var(--fh); letter-spacing: -.01em; margin-bottom: 12px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.ct { position: relative; display: flex; flex-direction: column; justify-content: center; gap: 3px; text-align: left; height: 70px; min-width: 0; padding: 0 50px 0 16px; border-radius: 18px; background: #fff; box-shadow: inset 0 0 0 1px var(--line); transition: background .25s, box-shadow .25s, transform .3s var(--ease); }
+.ct b { font-size: 15px; line-height: 1.2; } .ct span { color: var(--muted); font-size: 14px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ct:hover { transform: translateY(-2px); box-shadow: inset 0 0 0 1px var(--ink); }
+.ct i { position: absolute; top: 50%; margin-top: -13px; right: 14px; width: 26px; height: 26px; border-radius: 50%; background: var(--chip); transition: background .25s, transform .35s var(--ease); }
+.ct i::before, .ct i::after { content: ""; position: absolute; left: 50%; top: 50%; width: 11px; height: 2px; border-radius: 2px; background: var(--ink); transform: translate(-50%, -50%); }
+.ct i::after { transform: translate(-50%, -50%) rotate(90deg); }
+.ct.on { background: var(--t1); box-shadow: inset 0 0 0 2px var(--red); }
+.ct.on i { background: var(--red); transform: rotate(360deg); }
+.ct.on i::before { width: 11px; height: 6px; background: none; border: solid #fff; border-width: 0 0 2px 2px; border-radius: 0; transform: translate(-50%, -70%) rotate(-45deg); }
+.ct.on i::after { display: none; }
+.more { margin-top: 12px; color: var(--red); font-weight: 600; font-size: 15px; }
+.mine { display: flex; flex-direction: column; min-height: 0; margin-bottom: 30px; padding: 22px; border-radius: 24px; background: var(--t2); }
+.mine h5 { font: 600 24px/1.1 var(--fh); letter-spacing: -.01em; }
+.mine h5 span { font: 600 14px/1 var(--fb); color: var(--goldink); margin-left: 6px; }
+.mine .term { color: var(--muted); font-size: 14px; margin-top: 4px; }
+.mine ul { list-style: none; flex: 1; min-height: 0; overflow: auto; margin: 16px -6px 14px; padding: 0 6px; display: grid; gap: 8px; align-content: start; }
+.mine li { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: var(--paper); font-size: 14px; line-height: 1.25; color: var(--muted); }
+.mine li.new { animation: stepin .4s var(--ease); }
+.mine li b { display: block; color: var(--ink); }
+.mine li button { margin-left: auto; flex: none; width: 28px; height: 28px; border-radius: 50%; position: relative; transition: background .25s; }
+.mine li button:hover { background: var(--chip); }
+.mine li button::before, .mine li button::after { content: ""; position: absolute; left: 50%; top: 50%; width: 11px; height: 2px; border-radius: 2px; background: var(--muted); transform: translate(-50%, -50%) rotate(45deg); }
+.mine li button::after { transform: translate(-50%, -50%) rotate(-45deg); }
+.mine .none { flex: 1; color: var(--muted); font-size: 14.5px; margin: 16px 0; }
+.mine .go { width: 100%; height: 52px; font-size: 15.5px; flex: none; }
+.mine .aerr { margin: 0 0 8px; min-height: 0; }
+@media (max-width: 820px) {
+  .card.wide.tall { height: calc(100svh - 24px); }
+  .shead { padding: 22px 20px 16px; } .shead .x { top: 16px; right: 16px; }
+  .steps { gap: 5px; } .steps li { height: 30px; padding: 0 10px 0 4px; font-size: 12.5px; gap: 5px; } .steps li span { width: 22px; height: 22px; }
+  .steps li:not(.now) { padding: 0 4px; } .steps li:not(.now) { font-size: 0; gap: 0; } .steps li:not(.now) span { font-size: 12px; }
+  .sbody { padding: 0 20px 24px; } .find { margin: 0 20px 14px; } .nominor { padding: 0 20px 12px; }
+  .lv { grid-template-columns: 1fr; gap: 10px; } .opt { padding: 22px; } .opt b { font-size: 28px; }
+  .yrs { grid-template-columns: 1fr 1fr; } .yrs button { height: 60px; }
+  .sbody.split { display: flex; flex-direction: column; gap: 12px; overflow: hidden; }
+  .alist { flex-direction: row; overflow-x: auto; flex: none; padding-bottom: 4px; scrollbar-width: none; } .alist button { flex: none; white-space: nowrap; } .alist button span { display: none; }
+  .sbody.areas .scroll:first-child { flex: none; overflow: visible; padding: 0; }
+  .plist { grid-template-columns: 1fr; } .scroll { flex: 1; }
+  .sbody.cls .scroll { flex: 1; } .tiles { grid-template-columns: 1fr; gap: 8px; } .ct { height: 62px; padding: 0 48px 0 14px; }
+  .mine { flex: none; margin: 0 -20px; border-radius: 22px 22px 0 0; padding: 14px 20px 18px; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+  .mine h5 { font-size: 20px; } .mine .term, .mine ul, .mine .none { display: none; } .mine .go { flex: 1 1 100%; height: 48px; }
+}
 @media (max-width: 820px) {
   .auth { padding: 12px; align-items: end; }
   .card { padding: 40px 22px 24px; border-radius: 28px; max-height: calc(100svh - 24px); }
@@ -248,7 +367,7 @@ textarea.in { height: 100px; padding: 13px 16px; resize: vertical; line-height: 
   .panel .btns .pill { height: 50px; }
   .box, .two, .faq .grid { grid-template-columns: 1fr; }
   .tabs { padding: 14px; grid-template-rows: none; } .faq h2 { position: static; } .tab { padding: 22px 20px; } .tab h3 { font-size: 24px; gap: 14px; } .tab h3 span { width: 34px; height: 34px; } .tab p { margin-left: 48px; font-size: 16px; }
-  .shot { padding: 34px 0; } .iphone { width: 240px; }
+  .shot { padding: 26px 14px; } .prev { padding: 22px 20px; } .prev h4 { font-size: 26px; }
   .faq .grid { gap: 10px; }
   .side { padding: 30px 26px; } .side h3 { font-size: 36px; }
   .how { padding: 56px 0 60px; } .pair { padding-bottom: 60px; } .faq { padding: 40px 0 20px; } .end { padding: 50px 0 60px; }
@@ -279,16 +398,22 @@ textarea.in { height: 100px; padding: 13px 16px; resize: vertical; line-height: 
         <button class="tab" role="tab" aria-selected="false" data-i="1"><h3><span>2</span>Pick your classes.</h3><p>Pick your major, then your classes. You'll see who can help with each one.</p></button>
         <button class="tab" role="tab" aria-selected="false" data-i="2"><h3><span>3</span>Book a time.</h3><p>Pick a day and a time. Meet in person or on Zoom.</p></button>
       </div>
-      <div class="shot"><div class="iphone"><div class="screen">
-        <div class="island"></div>
-        <div class="status"><span>9:41</span><span class="icons">
-          <svg width="18" height="11" viewBox="0 0 18 11"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="6" rx="1"/><rect x="10" y="2.5" width="3" height="8.5" rx="1"/><rect x="15" y="0" width="3" height="11" rx="1"/></svg>
-          <svg width="16" height="11" viewBox="0 0 16 11"><path d="M8 2.2c2.3 0 4.4.9 6 2.4l1.2-1.2C13.3 1.5 10.8.5 8 .5S2.7 1.5.8 3.4L2 4.6c1.6-1.5 3.7-2.4 6-2.4Zm0 3.3c1.4 0 2.6.5 3.6 1.4l1.2-1.2C11.5 4.5 9.8 3.8 8 3.8s-3.5.7-4.8 1.9l1.2 1.2c1-.9 2.2-1.4 3.6-1.4Zm0 3.3c.5 0 1 .2 1.3.5L8 10.6 6.7 9.3c.3-.3.8-.5 1.3-.5Z"/></svg>
-          <svg width="26" height="12" viewBox="0 0 26 12"><rect x=".5" y=".5" width="22" height="11" rx="3.2" fill="none" stroke="#000" opacity=".4"/><rect x="2" y="2" width="17" height="8" rx="2"/><path d="M24 4v4c.8-.3 1.3-1.1 1.3-2S24.8 4.3 24 4Z" opacity=".45"/></svg>
-        </span></div>
-        <div class="view"><img class="on" src="shots/signin.jpg" alt="TutorU sign-up screen"><img src="shots/class.jpg" alt="A class page with its TAs and tutors"><img src="shots/times.jpg" alt="Picking a free time"></div>
-        <div class="homebar"></div>
-      </div></div></div>
+      <div class="shot"><div class="stage" aria-hidden="true">
+        <div class="prev on"><h4>Create your <em>account.</em></h4><p class="ps">We email you a code to confirm it’s you.</p>
+          <div class="role"><button class="on">I'm a student</button><button>I'm a tutor</button></div>
+          <div class="duo"><div><p class="fl">First name</p><p class="in">Brutus</p></div><div><p class="fl">Last name</p><p class="in">Buckeye</p></div></div>
+          <p class="fl">School email</p><p class="in">buckeye.1@osu.edu</p>
+          <p class="pill red go">Email me a code</p></div>
+        <div class="prev"><div class="bar"><i style="width:100%"></i></div><p class="pe">Step 4 of 4</p><h4>What are you <em>taking?</em></h4><p class="ps">Pick your classes to see who can help with each one.</p>
+          <div class="ctl"><p class="mini on"><span><b>MATH 1151</b>Calculus I</span><i class="ck"></i></p><p class="mini on"><span><b>ECON 2001.01</b>Microeconomics</span><i class="ck"></i></p>
+            <p class="mini"><span><b>CHEM 1210</b>General Chemistry I</span><i class="ck"></i></p><p class="mini on"><span><b>PSYCH 1100</b>Intro to Psychology</span><i class="ck"></i></p></div>
+          <div class="pfoot"><span>3 classes picked</span><p class="pill red">Continue</p></div></div>
+        <div class="prev"><div class="who"><span class="av">M</span><div><b>Maya, tutor</b><span>Got an A in MATH 1151 · $20 an hour</span></div></div>
+          <p class="fl" style="margin-top:20px">Day</p><div class="chips"><button>Mon</button><button class="on">Tue</button><button>Wed</button><button>Thu</button></div>
+          <p class="fl">Time</p><div class="chips"><button>3:00 PM</button><button class="on">4:30 PM</button><button>6:00 PM</button></div>
+          <p class="fl">Where</p><div class="role" style="margin-top:0"><button class="on">In person</button><button>Zoom</button></div>
+          <p class="pill red go">Book Tuesday at 4:30 PM</p></div>
+      </div></div>
     </div>
   </div>
 </section>
@@ -406,8 +531,8 @@ textarea.in { height: 100px; padding: 13px 16px; resize: vertical; line-height: 
   }));
   ['wheel', 'touchstart', 'keydown'].forEach((ev) => addEventListener(ev, () => glide && glide.stop(), { passive: true }));
 
-  /* ---------- how it works: hover (or tap) a step to see its text and its screen on the phone; nothing moves on a timer ---------- */
-  const tabs = [...document.querySelectorAll('.tab')], imgs = [...document.querySelectorAll('.view img')];
+  /* ---------- how it works: hover (or tap) a step to see its text and that part of the website; nothing moves on a timer ---------- */
+  const tabs = [...document.querySelectorAll('.tab')], imgs = [...document.querySelectorAll('.prev')];
   const pick = (i) => {
     tabs.forEach((t, k) => { t.classList.toggle('on', k === i); t.setAttribute('aria-selected', k === i); });
     imgs.forEach((m, k) => m.classList.toggle('on', k === i));
@@ -455,7 +580,7 @@ textarea.in { height: 100px; padding: 13px 16px; resize: vertical; line-height: 
   M.animate('#wall', { opacity: [0, 1] }, { duration: 1.4, ease: 'easeOut' });
   M.inView('[data-reveal]', (el) => {
     M.animate(el, { opacity: [0, 1], y: [30, 0] }, { duration: .8, ease });
-    const kids = el.querySelectorAll('.tab, li, details, .iphone');
+    const kids = el.querySelectorAll('.tab, li, details, .stage');
     if (kids.length) M.animate(kids, { opacity: [0, 1], y: [16, 0] }, { delay: M.stagger(.07, { startDelay: .15 }), duration: .7, ease });
   }, { amount: .2 });
 })();
@@ -476,7 +601,8 @@ textarea.in { height: 100px; padding: 13px 16px; resize: vertical; line-height: 
   const LEN = CFG.codeLength || 6, WAIT = 60, APP = 'app/', KEY = 'officehours-v1';
   const RATES = [0, 10, 15, 20, 25, 30];
   const A = { view: 'signup', mode: 'signup', role: 'student', first: '', last: '', email: '', pw: '', showPw: false, id: '', err: '', busy: false, sentAt: 0, testCode: '',
-    cid: '', grade: 'A', rate: 20, bio: '', find: '' };
+    cid: '', grade: 'A', rate: 20, bio: '', find: '',
+    level: null, year: null, major: null, minor: undefined, classes: [], q: '' }; // setup after sign up (students)
   const box = document.getElementById('auth'), card = document.getElementById('authCard');
   const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const $ = (id) => document.getElementById(id);
@@ -524,6 +650,137 @@ textarea.in { height: 100px; padding: 13px 16px; resize: vertical; line-height: 
   const pwField = (label, auto, ph) => `<label class="fl" for="a_pw">${label}</label>
     <div class="pwbox"><input class="in" id="a_pw" type="${A.showPw ? 'text' : 'password'}" placeholder="${ph}" value="${esc(A.pw)}" autocomplete="${auto}" spellcheck="false">
     <button type="button" class="eye" data-a="show">${A.showPw ? 'Hide' : 'Show'}</button></div>`;
+  /* ---------- setup after sign up: undergrad or grad, year, major, minor, classes (owner, 2026-12-20: on the website, not the phone app) ---------- */
+  const SETUP = ['level', 'major', 'minor', 'classes'];
+  const YEARS = [['1', 'Freshman'], ['2', 'Sophomore'], ['3', 'Junior'], ['4', 'Senior']];
+  let CAT = null;
+  const isGrad = () => A.year === 'g';
+  const progs = () => (CAT ? (isGrad() ? CAT.gradPrograms : CAT.majors) || [] : []);
+  const mins = () => (CAT ? (isGrad() ? CAT.gradMinors : CAT.minors) || [] : []);
+  const find = (list, n) => list.find((m) => m.name === n);
+  // Ohio State semester for a date (the app uses the same dates)
+  const termNow = (d = new Date()) => { const y = d.getFullYear(), md = (d.getMonth() + 1) * 100 + d.getDate(); return md >= 1218 ? `Spring ${y + 1}` : md < 508 ? `Spring ${y}` : md < 812 ? `Summer ${y}` : `Autumn ${y}`; };
+  const num = (c) => parseFloat((c.split(' ')[1] || '0').replace(/[^\d.]/g, '')) || 0;
+  const byNum = (a, b) => num(a) - num(b) || a.localeCompare(b);
+  let SUBJ = null;
+  const subjectCodes = (sub) => { if (!SUBJ) { SUBJ = {}; for (const c of Object.keys(courses)) (SUBJ[c.split(' ')[0]] ||= []).push(c); } return SUBJ[sub] || []; };
+  // a program's classes: the ones on its official sheet, then every class in its departments (undergrad below 6000, grad 5000 and up)
+  const progCourses = (p) => {
+    if (!p) return [];
+    const all = (p.subjects || []).flatMap(subjectCodes), g = isGrad();
+    let dept = all.filter((c) => (g ? num(c) >= 5000 : num(c) < 6000));
+    if (g && dept.length < 3) dept = all;
+    return [...new Set([...(p.courses || []), ...dept])].filter((c) => courses[c]);
+  };
+  // classes for your year first, then the year after, then later ones, then earlier ones
+  const fit = (c) => { const lv = Math.floor(num(c) / 1000); if (isGrad()) return lv >= 6 ? 0 : lv === 5 ? 1 : 3; const y = +A.year; if (!y || lv === y) return 0; if (lv === y + 1 || (y === 4 && lv === 5)) return 1; return lv > y ? 2 : 3; };
+  const byFit = (a, b) => fit(a) - fit(b) || byNum(a, b);
+
+  const shead = (n, t, sub, back) => `<div class="shead"><div class="prog">${back ? `<button class="back" data-a="sback" data-v="${back}">‹ Back</button>` : ''}<ol class="steps">${['Year', isGrad() ? 'Program' : 'Major', 'Minor', 'Classes'].map((l, i) => `<li class="${i + 1 < n ? 'did' : i + 1 === n ? 'now' : ''}"><span>${i + 1}</span>${l}</li>`).join('')}</ol></div>
+    <button class="x" data-a="close" aria-label="Close"></button><h2 id="authTitle">${t}</h2>${sub ? `<p class="sub">${sub}</p>` : ''}</div>`;
+  const findBox = (ph) => `<label class="find"><input class="in" id="a_q" type="search" placeholder="${ph}" value="${esc(A.q)}" autocomplete="off" spellcheck="false" aria-label="${ph}"></label>`;
+
+  // majors and minors: the areas on the left (Business, Engineering ...), that area's programs on the right; search looks through all of them
+  const AREA = {};
+  const pList = () => (A.view === 'major' ? progs() : mins());
+  const picked = () => (A.view === 'major' ? A.major : A.minor);
+  const areaNames = (list) => [...new Set(list.map((m) => m.college || 'Other'))].sort((a, b) => a.localeCompare(b));
+  const curArea = (list) => {
+    const names = areaNames(list), k = A.view + (isGrad() ? 'g' : 'u');
+    return names.includes(AREA[k]) ? AREA[k] : names[0]; // the top area opens first; nothing is picked for them (owner, 2026-12-20)
+  };
+  const areasHTML = () => {
+    const list = pList(), on = A.q.trim() ? null : curArea(list);
+    return `<div class="alist">${areaNames(list).map((c) => `<button class="${c === on ? 'on' : ''}" data-a="area" data-v="${esc(c)}">${esc(c)}<span>${list.filter((m) => (m.college || 'Other') === c).length}</span></button>`).join('')}</div>`;
+  };
+  const progsHTML = () => {
+    if (!CAT) return '<p class="empty2">Loading…</p>';
+    const list = pList(), q = norm(A.q), area = curArea(list);
+    const rows = (q ? list.filter((m) => norm(m.name).includes(q)) : list.filter((m) => (m.college || 'Other') === area)).sort((a, b) => a.name.localeCompare(b.name));
+    return `<div class="plist"><p class="lbl">${q ? `${rows.length} ${rows.length === 1 ? 'match' : 'matches'}` : esc(area)}</p>${rows.map((m) =>
+      `<button class="prog-b ${picked() === m.name ? 'on' : ''}" data-a="${A.view}" data-v="${esc(m.name)}"><span>${esc(m.name)}${q ? `<small>${esc(m.college || '')}</small>` : ''}</span><span class="ar2">→</span></button>`).join('')
+      || `<p class="empty2">Nothing matches “${esc(A.q)}”. Try fewer letters.</p>`}</div>`;
+  };
+
+  // classes: your major's and minor's classes (and the ones most students take, for freshmen and sophomores), or search every class
+  const OPENSEC = new Set();
+  const sections = () => {
+    const secs = [], mj = find(progs(), A.major), mn = find(mins(), A.minor);
+    const add = (t, codes, sheet = []) => { const l = [...new Set(codes)].sort((a, b) => fit(a) - fit(b) || sheet.includes(b) - sheet.includes(a) || byNum(a, b)); if (l.length) secs.push([t, l]); };
+    if (mj) add(isGrad() ? mj.name : `${mj.name} major`, progCourses(mj), mj.courses);
+    if (mn) add(isGrad() ? mn.name : `${mn.name} minor`, progCourses(mn), mn.courses);
+    const inProg = new Set([...progCourses(mj), ...progCourses(mn)]);
+    if (!['3', '4', 'g'].includes(A.year)) add('Most students take', (CAT.core || []).filter((c) => !inProg.has(c) && courses[c]));
+    return secs;
+  };
+  // only the name people know a class by: the part before a colon, no brackets, "Intro to" (the full name shows on hover)
+  const short = (c) => title(c).split(/:\s/)[0].replace(/\s*\([^)]*\)/g, '').replace(/^Introduction to /i, 'Intro to ').replace(/^Introductory /i, 'Intro ').trim();
+  const tile = (c) => `<button class="ct ${A.classes.includes(c) ? 'on' : ''}" data-a="cls" data-v="${esc(c)}" title="${esc(title(c))}"><b>${esc(c)}</b><span>${esc(short(c))}</span><i></i></button>`;
+  const classesHTML = () => {
+    if (!CAT) return '<p class="empty2">Loading classes…</p>';
+    const q = norm(A.q);
+    if (q) {
+      const hits = Object.keys(courses).filter((c) => norm(c + ' ' + courses[c]).includes(q) || norm(c).startsWith(q)).sort(byFit).slice(0, 30);
+      return hits.length ? `<div class="sec"><h5>${hits.length === 30 ? 'Top matches' : 'Matches'}</h5><div class="tiles">${hits.map(tile).join('')}</div></div>` : `<p class="empty2">No class matches “${esc(A.q)}”. Try its code, like CHEM 1210.</p>`;
+    }
+    return sections().map(([t, l]) => {
+      const open = OPENSEC.has(t) || l.length <= 15;
+      return `<div class="sec"><h5>${esc(t)}</h5><div class="tiles">${(open ? l : l.slice(0, 12)).map(tile).join('')}</div>${open ? '' : `<button class="more" data-a="more" data-v="${esc(t)}">Show all ${l.length}</button>`}</div>`;
+    }).join('') || '<p class="empty2">Search for your classes above.</p>';
+  };
+  const mineHTML = () => `<aside class="mine" id="aMine"><h5>Your classes<span>${A.classes.length || ''}</span></h5><p class="term">${termNow()}</p>
+    ${A.classes.length ? `<ul>${A.classes.map((c) => `<li class="${c === A.added ? 'new' : ''}"><span><b>${esc(c)}</b>${esc(short(c))}</span><button data-a="cls" data-v="${esc(c)}" aria-label="Remove ${esc(c)}"></button></li>`).join('')}</ul>` : '<p class="none">Nothing yet. Click a class to add it.</p>'}
+    ${A.err ? err() : ''}<button class="pill red go" data-a="finish" ${A.classes.length && !A.busy ? '' : 'disabled'}>${A.busy ? 'Saving…' : A.classes.length ? `Continue with ${A.classes.length} ${A.classes.length === 1 ? 'class' : 'classes'}` : 'Pick at least one class'}</button></aside>`;
+  const relist = (keep) => {
+    const l = $('aList'), ar = $('aAreas');
+    if (l) { const t = l.scrollTop; l.innerHTML = A.view === 'classes' ? classesHTML() : progsHTML(); l.scrollTop = keep ? t : 0; }
+    if (ar) ar.innerHTML = areasHTML();
+  };
+
+  // what the app reads: the same saved copy on this site, and the account's profile row (year, major, minor, classes)
+  const stored = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
+  const saveSetup = async (final) => {
+    const s = stored();
+    Object.assign(s, { year: A.year, major: A.major, minor: A.minor, classes: A.classes, tab: 'classes' });
+    if (final) { s.term = termNow(); delete s.lastClasses; }
+    localStorage.setItem(KEY, JSON.stringify(s));
+    if (!LIVE) return;
+    const c = await client(), { data } = await c.auth.getSession();
+    if (!data || !data.session) return;
+    const { error } = await c.from('profiles').update({ year: A.year || null, major: A.major || null, minor: A.minor || null, classes: A.classes }).eq('id', data.session.user.id);
+    if (error) throw error;
+  };
+  const needsSetup = (s) => !s.year || !s.major || s.minor === undefined || !(s.classes || []).length;
+  const startSetup = (s) => {
+    Object.assign(A, { year: s.year || null, major: s.major || null, minor: s.minor, classes: (s.classes || []).slice(), level: null, q: '', err: '', busy: false });
+    if (s.user && s.user.name && !A.first) A.first = s.user.name.split(' ')[0];
+    A.view = !A.year ? 'level' : !A.major ? 'major' : A.minor === undefined ? 'minor' : 'classes';
+    loadCourses();
+  };
+  const go = (v) => { A.view = v; A.q = ''; A.err = ''; draw(); };
+  const setYear = (y) => {
+    const was = isGrad();
+    A.year = y;
+    if (CAT && was !== isGrad()) { if (!find(progs(), A.major)) A.major = null; if (A.minor && !find(mins(), A.minor)) A.minor = undefined; } // undergrad majors and grad programs are different lists
+    saveSetup().catch(() => {});
+    go('major');
+  };
+  // after logging in: students who never finished setup do it here; everyone else goes to the app
+  const afterLogin = async (user) => {
+    let pr = {};
+    if (LIVE && user) { try { const { data } = await (await client()).from('profiles').select('role, year, major, minor, classes').eq('id', user.id).maybeSingle(); pr = data || {}; } catch { pr = {}; } }
+    const role = pr.role || (user && user.user_metadata && user.user_metadata.role) || 'student';
+    handOff(null);
+    const s = stored();
+    s.user.role = role; // a tutor who logs in stays a tutor here, so the site never shows them the student setup
+    if (pr.year) s.year = pr.year;
+    if (pr.major) { s.major = pr.major; s.minor = pr.minor || null; }
+    if (pr.classes && pr.classes.length) s.classes = pr.classes;
+    localStorage.setItem(KEY, JSON.stringify(s));
+    if (role !== 'tutor' && needsSetup(s)) { startSetup(s); return draw(); }
+    location.href = APP;
+  };
+
   const VIEWS = {
     signup: () => `${head('Create your <em>account.</em>', A.role === 'tutor' ? 'Then tell us the class you want to tutor.' : 'We email you a code to confirm it’s you.')}
       <div class="role">${[['student', "I'm a student"], ['tutor', "I'm a tutor"]].map(([k, l]) => `<button class="${A.role === k ? 'on' : ''}" data-a="role" data-v="${k}">${l}</button>`).join('')}</div>
@@ -557,24 +814,55 @@ textarea.in { height: 100px; padding: 13px 16px; resize: vertical; line-height: 
       <label class="fl">Price per hour</label><div class="chips">${RATES.map((r) => `<button class="${A.rate === r ? 'on' : ''}" data-a="rate" data-v="${r}">${r ? '$' + r : 'Free'}</button>`).join('')}</div>
       <label class="fl" for="a_bio">About you</label><textarea class="in" id="a_bio" maxlength="1000" placeholder="What you help with and how you teach it">${esc(A.bio)}</textarea>${err()}
       <button class="pill red go" data-a="apply" ${A.busy ? 'disabled' : ''}>${A.busy ? 'Sending…' : 'Send for review'}</button>`,
-    student: () => `<button class="x" data-a="close" aria-label="Close"></button><div class="done"><div class="tick"></div>
-      <h2 id="authTitle">You're <em>in.</em></h2><p class="sub">Welcome, ${esc(A.first.trim())}. Next, add your classes and we'll show you their TAs and tutors.</p>
-      <a class="pill red go" href="${APP}">Add my classes<span class="ar">→</span></a></div>`,
+    // ---- after sign up: the same four questions as the app, as a wide website window ----
+    level: () => {
+      const lv = A.level || (A.year ? (A.year === 'g' ? 'g' : 'u') : null);
+      return `${shead(1, 'Undergrad or <em>grad?</em>', `${A.first.trim() ? `Welcome, ${esc(A.first.trim())}. ` : ''}A few quick questions so we show you the right classes.`)}
+      <div class="sbody"><div class="lv">${[['u', 'Undergrad', 'Freshman to senior'], ['g', 'Grad', "Master's, PhD or professional school"]]
+        .map(([k, l, sub]) => `<button class="opt ${lv === k ? 'on' : ''}" data-a="level" data-v="${k}"><b>${l}</b><span>${sub}</span></button>`).join('')}</div>
+      ${lv === 'u' ? `<p class="yq">What year are you?</p><div class="yrs">${YEARS.map(([k, l]) => `<button class="${A.year === k ? 'on' : ''}" data-a="year" data-v="${k}">${l}</button>`).join('')}</div>` : ''}</div>`;
+    },
+    major: () => `${shead(2, isGrad() ? "What's your <em>program?</em>" : "What's your <em>major?</em>", 'Pick an area, then your ' + (isGrad() ? 'program.' : 'major.'), 'level')}
+      ${findBox(isGrad() ? 'Search programs' : 'Search majors')}
+      <div class="sbody split areas"><div class="scroll" id="aAreas">${areasHTML()}</div><div class="scroll" id="aList">${progsHTML()}</div></div>`,
+    minor: () => `${shead(3, isGrad() ? 'A graduate <em>minor?</em>' : 'Do you have a <em>minor?</em>', 'Pick your minor, or choose No minor.', 'major')}
+      <div class="nominor"><button class="pill ${A.minor === null ? 'red' : 'white'}" data-a="minor" data-v="">No minor<span class="ar">→</span></button></div>
+      ${findBox('Search minors')}
+      <div class="sbody split areas"><div class="scroll" id="aAreas">${areasHTML()}</div><div class="scroll" id="aList">${progsHTML()}</div></div>`,
+    classes: () => `${shead(4, 'What are you <em>taking?</em>', `Pick your ${termNow()} classes. You'll pick new ones each semester.`, 'minor')}
+      ${findBox('Search any class, like CHEM 1210')}
+      <div class="sbody split cls"><div class="scroll" id="aList">${classesHTML()}</div>${mineHTML()}</div>`,
+    ready: () => `<button class="x" data-a="close" aria-label="Close"></button><div class="done"><div class="tick"></div>
+      <h2 id="authTitle">You're all <em>set.</em></h2><p class="sub">${A.classes.length === 1 ? 'Your class is' : `Your ${A.classes.length} classes are`} saved for ${termNow()}. Next, see who can help with each one.</p>
+      <a class="pill red go" href="${APP}">See my tutors<span class="ar">→</span></a></div>`,
     sent: () => `<button class="x" data-a="close" aria-label="Close"></button><div class="done"><div class="tick"></div>
       <h2 id="authTitle">Sent for <em>review.</em></h2><p class="sub">We check your grade, usually within 2 days. Your tutor tabs open in the app once you're approved.</p>
       <a class="pill red go" href="${APP}">Open TutorU<span class="ar">→</span></a></div>`,
   };
-  const FOCUS = { code: 'a_code' }; // never a name, email or password box: Chrome's saved suggestions show only when they click one
+  const FOCUS = { code: 'a_code', major: 'a_q', minor: 'a_q', classes: 'a_q' }; // never a name, email or password box: Chrome's saved suggestions show only when they click one
+  let shown = '';
   const draw = (focus) => {
-    card.innerHTML = `<div class="step">${VIEWS[A.view]()}</div>`;
-    const f = focus || FOCUS[A.view];
+    const fresh = shown !== A.view, tops = fresh ? [] : [...card.querySelectorAll('.scroll, .sbody')].map((e) => e.scrollTop);
+    shown = A.view;
+    card.classList.toggle('wide', SETUP.includes(A.view));
+    card.classList.toggle('tall', SETUP.includes(A.view) && A.view !== 'level');
+    card.innerHTML = `<div class="step ${fresh ? '' : 'still'}">${VIEWS[A.view]()}</div>`;
+    if (!fresh) card.querySelectorAll('.scroll, .sbody').forEach((e, i) => (e.scrollTop = tops[i] || 0));
+    const f = focus || (fresh && FOCUS[A.view]);
     if (f && $(f) && matchMedia('(hover: hover)').matches) $(f).focus({ preventScroll: true });
     if (A.view === 'tutor' && !A.cid) hits();
   };
   const open = (mode) => {
-    if (signedIn()) return (location.href = APP);
-    Object.assign(A, { view: mode, mode, err: '', pw: '', showPw: false });
-    if (mode === 'tutor') Object.assign(A, { view: 'signup', mode: 'signup', role: 'tutor' });
+    shown = '';
+    if (signedIn()) {
+      const s = stored();
+      if (s.user.role === 'tutor' || !needsSetup(s)) return (location.href = APP);
+      startSetup(s);
+    } else {
+      Object.assign(A, { view: mode, mode, err: '', pw: '', showPw: false });
+      if (mode === 'tutor') Object.assign(A, { view: 'signup', mode: 'signup', role: 'tutor' });
+      if (mode === 'setup') Object.assign(A, { view: 'signup', mode: 'signup' });
+    }
     draw();
     document.documentElement.classList.add('locked');
     box.classList.add('on');
@@ -631,8 +919,7 @@ textarea.in { height: 100px; padding: 13px 16px; resize: vertical; line-height: 
       A.pw = A.mode === 'signup' ? '' : A.pw;
       if (A.mode === 'reset') { A.pw = ''; A.view = 'newpw'; return draw(); }
       handOff(null);
-      A.view = A.role === 'tutor' ? 'tutor' : 'student';
-      if (A.view === 'tutor') loadCourses();
+      if (A.role === 'tutor') { A.view = 'tutor'; loadCourses(); } else startSetup({});
       draw();
     },
     show() { keep(); A.showPw = !A.showPw; draw(); const p = $('a_pw'); if (p) { p.focus({ preventScroll: true }); p.setSelectionRange(p.value.length, p.value.length); } },
@@ -643,31 +930,71 @@ textarea.in { height: 100px; padding: 13px 16px; resize: vertical; line-height: 
       if (!ok) { A.err = 'Use your Ohio State email, like name.1@osu.edu.'; return draw(); }
       if (!A.pw) { A.err = 'Type your password.'; return draw(); }
       Object.assign(A, ok, { busy: true, err: '' }); draw();
+      let user = null;
       try {
         if (LIVE) {
           const { data, error } = await (await client()).auth.signInWithPassword({ email: A.email, password: A.pw });
           if (error) throw error;
-          const meta = (data && data.user && data.user.user_metadata) || {};
+          user = data && data.user;
+          const meta = (user && user.user_metadata) || {};
           A.first = meta.first_name || ''; A.last = meta.last_name || '';
         }
       } catch (e) { Object.assign(A, { busy: false, err: why(e) }); return draw(); }
-      A.pw = '';
-      handOff(null);
-      location.href = APP;
+      A.pw = ''; A.busy = false;
+      await afterLogin(user);
     },
     async savepw() {
       if (A.busy) return;
       keep();
       if (A.pw.length < 8) { A.err = 'Use at least 8 characters for your password.'; return draw(); }
       A.busy = true; A.err = ''; draw();
+      let user = null;
       try {
-        if (LIVE) { const { error } = await (await client()).auth.updateUser({ password: A.pw }); if (error) throw error; }
+        if (LIVE) { const { data, error } = await (await client()).auth.updateUser({ password: A.pw }); if (error) throw error; user = data && data.user; }
       } catch (e) { Object.assign(A, { busy: false, err: why(e) }); return draw(); }
-      A.pw = '';
-      handOff(null);
-      location.href = APP;
+      A.pw = ''; A.busy = false;
+      await afterLogin(user);
     },
     unpick() { keep(); A.cid = ''; A.find = ''; draw(); },
+    sback: (d) => go(d.v),
+    level(d) {
+      A.level = d.v;
+      draw();
+      if (d.v === 'g') setTimeout(() => setYear('g'), 220);
+    },
+    year(d) {
+      card.querySelectorAll('.yrs button').forEach((b) => b.classList.toggle('on', b.dataset.v === d.v));
+      setTimeout(() => setYear(d.v), 200);
+    },
+    area(d) { AREA[A.view + (isGrad() ? 'g' : 'u')] = d.v; A.q = ''; const q = $('a_q'); if (q) q.value = ''; relist(); },
+    major(d) {
+      A.major = d.v;
+      relist(true); saveSetup().catch(() => {});
+      setTimeout(() => go('minor'), 200);
+    },
+    minor(d) {
+      A.minor = d.v || null;
+      if (d.v) relist(true); else draw();
+      saveSetup().catch(() => {});
+      setTimeout(() => go('classes'), 200);
+    },
+    more(d) { OPENSEC.add(d.v); relist(true); },
+    retry() { relist(true); loadCourses(); },
+    cls(d) {
+      const i = A.classes.indexOf(d.v);
+      i < 0 ? A.classes.push(d.v) : A.classes.splice(i, 1);
+      A.added = i < 0 ? d.v : '';
+      card.querySelectorAll('.ct').forEach((b) => { if (b.dataset.v === d.v) b.classList.toggle('on', i < 0); });
+      A.err = '';
+      $('aMine').outerHTML = mineHTML();
+    },
+    async finish() {
+      if (A.busy || !A.classes.length) return;
+      A.busy = true; A.err = ''; $('aMine').outerHTML = mineHTML();
+      try { await saveSetup(true); } catch (e) { A.busy = false; A.err = why(e); $('aMine').outerHTML = mineHTML(); return; }
+      A.busy = false;
+      go('ready');
+    },
     pick(d) { keep(); A.cid = d.v; A.err = ''; draw('a_bio'); },
     grade(d) { keep(); A.grade = d.v; draw(); },
     rate(d) { keep(); A.rate = +d.v; draw(); },
@@ -695,7 +1022,18 @@ textarea.in { height: 100px; padding: 13px 16px; resize: vertical; line-height: 
     courses = {};
     const t = document.createElement('script');
     t.src = 'app/catalog.js';
-    t.onload = () => { courses = (typeof CATALOG !== 'undefined' && CATALOG.courses) || {}; if (A.view === 'tutor' && !A.cid) hits(); };
+    t.onload = () => {
+      CAT = typeof CATALOG !== 'undefined' ? CATALOG : null;
+      courses = (CAT && CAT.courses) || {}; SUBJ = null;
+      if (A.view === 'tutor' && !A.cid) hits();
+      if (SETUP.includes(A.view) && box.classList.contains('on')) relist(true);
+    };
+    // if the class list can't load (weak connection), say so and try again instead of showing Loading forever
+    t.onerror = () => {
+      courses = null; t.remove();
+      const l = $('aList');
+      if (l && SETUP.includes(A.view)) { l.innerHTML = `<p class="empty2">Couldn't load the class list. <button class="more" data-a="retry">Try again</button></p>`; }
+    };
     document.head.append(t);
   };
   const title = (c) => (courses && courses[c]) || '';
@@ -723,11 +1061,12 @@ textarea.in { height: 100px; padding: 13px 16px; resize: vertical; line-height: 
   card.addEventListener('input', (e) => {
     if (e.target.id === 'a_code') { e.target.value = e.target.value.replace(/\D/g, '').slice(0, LEN); if (e.target.value.length === LEN) ACT.verify(); }
     if (e.target.id === 'a_find') { A.find = e.target.value; hits(); }
+    if (e.target.id === 'a_q') { A.q = e.target.value; relist(); }
   });
   document.querySelectorAll('[data-auth]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); e.stopImmediatePropagation(); open(a.dataset.auth); }, true));
-  // links can open it straight away: tutoruapp.com/#signup, /#login, or /#tutor (sign up as a tutor)
+  // links can open it straight away: tutoruapp.com/#signup, /#login, /#tutor (sign up as a tutor), or /#setup (finish setup)
   const h = location.hash.slice(1);
-  if (['signup', 'login', 'tutor'].includes(h)) { history.replaceState(null, '', location.pathname); open(h); }
+  if (['signup', 'login', 'tutor', 'setup'].includes(h)) { history.replaceState(null, '', location.pathname); open(h); }
 })();
 </script>
 </body>
