@@ -1,11 +1,11 @@
 // TutorU: find a TA for any Ohio State class. Plain JS, no build step.
-// Data lives on the phone (localStorage) for now; a shared server comes later.
+// Signed in, everything is saved in the shared database (DB below); localStorage keeps a copy so the app opens fast.
 
 const CAT = typeof CATALOG !== 'undefined' ? CATALOG : { courses: {}, majors: [], minors: [], core: [] };
 const TITLES = { ...BASE_COURSES, ...CAT.courses };
 const KEY = 'officehours-v1';
 const fresh = () => ({ user: null, year: null, major: null, minor: undefined, classes: [], sessions: [], threads: {}, tutor: null, tab: 'classes',
-  mode: null, mine: null, admin: false, reqs: [], tthreads: {}, names: {}, dismissed: [] });
+  mode: null, mine: null, admin: false, reqs: [], tthreads: {}, names: {}, dismissed: [], rated: {} });
 let S;
 try {
   S = { ...fresh(), ...(JSON.parse(localStorage.getItem(KEY)) || {}) }; // phones saved before a new field existed get its default
@@ -14,7 +14,10 @@ try {
 }
 const save = () => {
   localStorage.setItem(KEY, JSON.stringify(S));
-  if (typeof DB !== 'undefined') DB.syncProfile();
+  if (typeof DB !== 'undefined') {
+    DB.edits++;
+    DB.syncProfile();
+  }
 };
 
 /* ---------- courses ---------- */
@@ -102,13 +105,14 @@ const T = (id) => allTAs().find((t) => t.id === id) || GEN_INDEX[id];
 /* ---------- helpers ---------- */
 const $app = document.getElementById('app'),
   $stack = document.getElementById('stack');
+const wide = matchMedia('(min-width: 820px)'); // on a computer the tabs sit in a bar at the top
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const ic = (n, cls = '') => `<i data-lucide="${n}" class="ic ${cls}"></i>`;
 const icons = () => window.lucide && lucide.createIcons();
 const AVC = ['#8C6B5D', '#5D7A8C', '#6B8C5D', '#8C5D78', '#5F5D8C', '#8C7C5D', '#5D8C86'];
 const avColor = (n) => AVC[[...n].reduce((a, c) => a + c.charCodeAt(0), 0) % AVC.length];
 const initials = (n) =>
-  n
+  esc(n)
     .split(' ')
     .map((w) => w[0])
     .join('')
@@ -175,7 +179,7 @@ function slotTimes(t, d) {
 }
 function isTaken(t, at) {
   const ms = +at;
-  if (S.sessions.some((s) => s.ta === t.id && s.at === ms && s.status !== 'declined')) return true;
+  if (S.sessions.some((s) => s.ta === t.id && s.at === ms && !['declined', 'cancelled'].includes(s.status))) return true;
   if (DB_HELPERS) return TAKEN.has(t.id + '|' + ms);
   return hashStr(t.id + ms) % 3 === 0; // sample data: some times look taken
 }
@@ -185,9 +189,10 @@ const whenLabel = (at) => {
   return `${n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : dateLong(d)} · ${d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`;
 };
 const sesStatus = (s) => s.status || 'booked';
+const isPast = (s) => (s.at || 0) + 36e5 <= Date.now(); // an hour after it starts, a session is over
 const norm = (s) => s.toLowerCase().replace(/[\s.&,:'-]/g, '');
 const stars = (n) => `<div class="stars">${ic('star').repeat(n)}</div>`;
-const plural = (n, w) => `${n} ${w}${n === 1 ? "" : w.endsWith("s") ? "es" : "s"}`;
+const plural = (n, w) => (w === 'person' ? `${n} ${n === 1 ? 'person' : 'people'}` : `${n} ${w}${n === 1 ? '' : w.endsWith('s') ? 'es' : 's'}`);
 /* ---------- year, programs and which classes come first ---------- */
 const STUDY_YEARS = [
   ['1', 'Freshman', 'First year'],
@@ -256,19 +261,30 @@ function make(fn, args = []) {
 }
 function draw(el) {
   const st = el.scrollTop;
+  // a redraw (a new message, a refresh) never wipes what someone is typing
+  const box = el.querySelector('.composer input, [data-input]'),
+    kept = box && { v: box.value, on: document.activeElement === box };
   el.innerHTML = el._fn(...el._args);
   icons();
   el.scrollTop = st;
+  const now = kept && el.querySelector('.composer input, [data-input]');
+  if (now && kept.v) {
+    now.value = kept.v;
+    if (now.dataset.input) now.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  if (now && kept.on) now.focus({ preventScroll: true });
 }
 function syncChrome() {
   const top = cur();
   if (!top) return;
-  const noTabs = !S.user || (tutorView() ? !S.mine : !S.classes.length) || top.querySelector('.chat, .onboard');
-  $app.classList.toggle('notabs', !!noTabs);
+  const setup = !S.user || (tutorView() ? !S.mine : !S.classes.length) || !!top.querySelector('.onboard');
+  $app.classList.toggle('setup', setup); // signing in or setting up: no tabs at all
+  $app.classList.toggle('notabs', setup || !!top.querySelector('.chat'));
   document.getElementById('topcover').classList.toggle('on', !top.classList.contains('pushed') && top.scrollTop > 8);
   drawTabs();
 }
 function setRoot(fn, args = []) {
+  if (stack.length > 1) history.go(1 - stack.length); // the browser's back button starts again from here
   stack.splice(0).forEach((s) => s.remove());
   const el = make(fn, args);
   el.classList.add('fade');
@@ -286,10 +302,22 @@ function push(fn, ...args) {
   el.getBoundingClientRect();
   el.classList.remove('off-right');
   prev && prev.classList.add('behind');
+  if (el.querySelector('.chat')) el.scrollTop = 1e6;
+  history.pushState({ depth: stack.length - 1 }, '');
   syncChrome();
 }
-function pop() {
+// one screen takes the place of another; the browser's back button still goes to the one underneath
+function swap(fn, ...args) {
+  const el = make(fn, args);
+  el.classList.add('pushed');
+  stack.pop().remove();
+  $stack.append(el);
+  stack.push(el);
+  syncChrome();
+}
+function pop(fromBrowser) {
   if (stack.length < 2) return;
+  if (fromBrowser !== true) history.back();
   const el = stack.pop(),
     under = cur();
   el.style.transition = '';
@@ -304,6 +332,17 @@ function pop() {
   setTimeout(() => el.remove(), 520);
   syncChrome();
 }
+// The browser's (or Android's) back button does the same as the app's: closes the sheet, then goes back a screen.
+window.addEventListener('popstate', (e) => {
+  const depth = (e.state && e.state.depth) || 0;
+  if (depth < stack.length - 1) {
+    if (sheetEl) {
+      closeSheet();
+      return history.pushState({ depth: stack.length - 1 }, '');
+    }
+    while (stack.length - 1 > depth) pop(true);
+  }
+});
 function changed() {
   save();
   stack.slice(0, -1).forEach(draw);
@@ -331,12 +370,15 @@ const tutorView = () => !!S.user && S.mode !== 'student' && (!!S.mine || S.user.
 function drawTabs() {
   const tv = tutorView();
   const unread = Object.values(tv ? S.tthreads : S.threads).filter((t) => t.unread).length,
-    live = S.sessions.filter((s) => sesStatus(s) !== 'declined').length,
+    live = S.sessions.filter((s) => !isPast(s) && ['pending', 'booked'].includes(sesStatus(s))).length,
     asks = S.reqs.filter((r) => r.status === 'pending' && r.at > Date.now()).length;
   const dot = (k) =>
     (k === 'messages' || k === 'tmsgs') && unread ? unread : k === 'sessions' && live ? live : k === 'today' && asks ? asks : 0;
-  document.getElementById('tabbar').innerHTML = (tv ? TTABS : TABS)
-    .map(([k, i, l]) => `<button class="${S.tab === k ? 'on' : ''}" data-act="tab" data-k="${k}">${ic(i)}<span>${l}</span>${dot(k) ? `<span class="dot">${dot(k)}</span>` : ''}</button>`)
+  // the logo shows on a computer: it goes to the first tab, or to the website before signing in
+  const brand = `<img src="icons/logo.svg" alt="">TutorU`,
+    logo = S.user ? `<button class="brand" data-act="tab" data-k="${tv ? 'today' : 'classes'}">${brand}</button>` : `<a class="brand" href="../">${brand}</a>`;
+  document.getElementById('tabbar').innerHTML = logo + (tv ? TTABS : TABS)
+    .map(([k, i, l]) => `<button class="${S.tab === k ? 'on' : ''}" ${S.tab === k ? 'aria-current="page"' : ''} data-act="tab" data-k="${k}">${ic(i)}<span>${l}</span>${dot(k) ? `<span class="dot">${dot(k)}</span>` : ''}</button>`)
     .join('');
   icons();
 }
@@ -384,11 +426,15 @@ function start() {
 const nav = (back, title) =>
   `<div class="nav"><button class="back" data-act="back">${ic('chevron-left')}<span>${esc(back)}</span></button><span class="nav-title">${esc(title)}</span><span></span></div>`;
 
+/* ---------- while the account loads, or when it can't ---------- */
+const loadingScreen = () => `<div class="onboard"><div class="empty waiting"><img class="app-logo" src="icons/logo.svg" alt="">Loading your classes…</div></div>`;
+const offlineScreen = () => `<div class="onboard"><div class="empty">${ic('wifi-off')}<h3>Couldn't connect</h3>Check your internet, then try again.<br><button class="btn primary" data-act="retry">Try again</button></div></div>`;
+
 /* ---------- shared pieces ---------- */
 function classRow(code) {
   const c = course(code),
     n = tasFor(code).length;
-  return `<button class="row has-sq" data-act="openClass" data-id="${code}"><span class="sq" style="background:${c.color}">${c.short}</span><span class="rt"><b>${c.code}</b><span>${esc(c.title)}</span></span><span class="meta">${n} TAs</span>${ic('chevron-right', 'chev')}</button>`;
+  return `<button class="row has-sq" data-act="openClass" data-id="${code}"><span class="sq" style="background:${c.color}">${c.short}</span><span class="rt"><b>${c.code}</b><span>${esc(c.title)}</span></span><span class="meta">${n ? plural(n, 'person') : 'No one yet'}</span>${ic('chevron-right', 'chev')}</button>`;
 }
 function taRow(t, code, rank) {
   return `<button class="row has-av" data-act="openTA" data-id="${t.id}" data-cid="${code || t.courses[0]}">${rank ? `<span class="a-rank">${rank}</span>` : ''}${av(t)}<span class="rt"><b>${t.name}${t.kind === 'ta' ? ic('badge-check') : ''}</b><span>${roleLine(t, code)}</span><span class="next">${ic('clock')} ${openLine(t)}</span></span><span class="rating">${t.reviews ? ic('star') + t.rating.toFixed(1) : 'New'}</span></button>`;
@@ -431,8 +477,9 @@ const CFG = window.TUTORU_CONFIG || {};
 const LIVE = !!(CFG.supabaseUrl && CFG.supabaseKey && CFG.emailReady);
 const CODE_LEN = CFG.codeLength || 6;
 const RESEND_WAIT = 60;
-// mode: 'welcome' (Sign up / Log in buttons), 'signup' (name + school email) or 'login' (school email only).
-const AUTH = { mode: 'welcome', step: 'email', role: 'student', first: '', last: '', email: '', id: '', sentAt: 0, busy: false, err: '', testCode: '' };
+// Same accounts as the website. mode: 'welcome' (Sign up / Log in buttons), 'signup' (name, school email, password, then a code),
+// 'login' (email + password) or 'reset' (a code, then a new password). step: 'email', 'code' or 'newpw'.
+const AUTH = { mode: 'welcome', step: 'email', role: 'student', first: '', last: '', email: '', pw: '', showPw: false, id: '', sentAt: 0, busy: false, err: '', testCode: '' };
 const fullName = () => `${AUTH.first.trim()} ${AUTH.last.trim()}`.trim();
 // The website's Log in and Sign up buttons open app/#login and app/#signup (#tutor = sign up as a tutor).
 function authFromLink() {
@@ -444,7 +491,7 @@ function authFromLink() {
 }
 // Keeps what was typed when the screen redraws.
 function authKeep() {
-  for (const k of ['first', 'last', 'email']) {
+  for (const k of ['first', 'last', 'email', 'pw']) {
     const el = document.getElementById(k);
     if (el) AUTH[k] = el.value;
   }
@@ -471,6 +518,10 @@ function osuEmail(v) {
 }
 function authError(e) {
   const m = String((e && e.message) || e);
+  if (/invalid login credentials/i.test(m)) return 'That email or password is wrong. Try again, or tap Forgot password.';
+  if (/email not confirmed/i.test(m)) return "Confirm your email first: tap Forgot password and we'll send you a code.";
+  if (/different from the old password/i.test(m)) return "Use a password you haven't used here before.";
+  if (/password should be|weak password/i.test(m)) return 'Use at least 8 characters for your password.';
   if (/expired|invalid|token/i.test(m)) return 'That code is wrong or has expired. Use the newest email, or send a new code.';
   if (/after \d+ seconds|rate limit|too many/i.test(m)) return 'Too many tries. Wait a minute, then send a new code.';
   if (/signups not allowed|user not found|otp_disabled/i.test(m)) return 'No TutorU account uses that email yet. Tap Sign up below.';
@@ -501,6 +552,16 @@ const MAIL = {
     if (AUTH.mode === 'signup' && fullName() && data?.user?.user_metadata?.name !== fullName())
       await c.auth.updateUser({ data: { first_name: AUTH.first.trim(), last_name: AUTH.last.trim(), name: fullName() } }).catch(() => {});
   },
+  async login(email, password) {
+    if (!LIVE) return;
+    const { error } = await (await sbClient()).auth.signInWithPassword({ email, password });
+    if (error) throw error;
+  },
+  async setPassword(password) {
+    if (!LIVE) return;
+    const { error } = await (await sbClient()).auth.updateUser({ password });
+    if (error && !(AUTH.mode === 'signup' && /different from the old password/i.test(error.message))) throw error;
+  },
   async signOut() {
     if (LIVE) await (await sbClient()).auth.signOut().catch(() => {});
   },
@@ -517,6 +578,8 @@ setInterval(() => {
 
 function signin() {
   if (AUTH.step === 'code') return codeStep();
+  if (AUTH.step === 'newpw') return newpwStep();
+  if (AUTH.mode === 'reset') return resetStep();
   if (AUTH.mode === 'signup') return signupStep();
   if (AUTH.mode === 'login') return loginStep();
   return `<div class="signin onboard">
@@ -536,13 +599,13 @@ function signin() {
     </div>
   </div>`;
 }
-const authNav = () => `<div class="nav"><button class="back" data-act="authMode" data-m="welcome">${ic('chevron-left')}<span>Back</span></button><span class="nav-title"></span><span></span></div>`;
+const authNav = (to = 'welcome') => `<div class="nav"><button class="back" data-act="authMode" data-m="${to}">${ic('chevron-left')}<span>Back</span></button><span class="nav-title"></span><span></span></div>`;
 function signupStep() {
   const tutor = AUTH.role === 'tutor';
   return `${authNav()}<div class="signin onboard form">
     <div>
       <h1>Create your account.</h1>
-      <p class="lede">${tutor ? 'Next you tell us the class you want to tutor.' : 'It takes a minute. No password needed.'}</p>
+      <p class="lede">${tutor ? 'Next you tell us the class you want to tutor.' : 'We email you a code to confirm it’s you.'}</p>
     </div>
     <div class="authform">
       <div class="seg role">${[
@@ -559,26 +622,38 @@ function signupStep() {
       </div>
       <label class="fld-label" for="email">Ohio State email</label>
       <input id="email" class="fld" type="email" inputmode="email" placeholder="buckeye.1@osu.edu" value="${esc(AUTH.email)}" autocapitalize="off" autocorrect="off" autocomplete="email" spellcheck="false">
+      ${pwField('Password', 'new-password', 'At least 8 characters')}
       <p class="err" id="siErr">${esc(AUTH.err)}</p>
       <button class="btn primary block" data-act="sendCode" ${AUTH.busy ? 'disabled' : ''}>${AUTH.busy ? 'Sending...' : 'Email me a code'}</button>
       <p class="fine">Already have an account? <button class="swap" data-act="authMode" data-m="login">Log in</button></p>
     </div>
   </div>`;
 }
-function loginStep() {
-  return `${authNav()}<div class="signin onboard form">
-    <div>
-      <h1>Welcome back.</h1>
-      <p class="lede">Log in with your Ohio State email. We'll send you a code.</p>
-    </div>
-    <div class="authform">
-      <label class="fld-label" for="email">Ohio State email</label>
-      <input id="email" class="fld" type="email" inputmode="email" placeholder="buckeye.1@osu.edu" value="${esc(AUTH.email)}" autocapitalize="off" autocorrect="off" autocomplete="email" spellcheck="false">
-      <p class="err" id="siErr">${esc(AUTH.err)}</p>
-      <button class="btn primary block" data-act="sendCode" ${AUTH.busy ? 'disabled' : ''}>${AUTH.busy ? 'Sending...' : 'Email me a code'}</button>
-      <p class="fine">New to TutorU? <button class="swap" data-act="authMode" data-m="signup">Sign up</button></p>
-    </div>
+const emailField = () => `<label class="fld-label" for="email">Ohio State email</label>
+      <input id="email" class="fld" type="email" inputmode="email" placeholder="buckeye.1@osu.edu" value="${esc(AUTH.email)}" autocapitalize="off" autocorrect="off" autocomplete="email" spellcheck="false">`;
+const pwField = (label, auto, ph) => `<label class="fld-label pwl" for="pw">${label}</label>
+      <div class="pwbox"><input id="pw" class="fld" type="${AUTH.showPw ? 'text' : 'password'}" placeholder="${ph}" value="${esc(AUTH.pw)}" autocomplete="${auto}" spellcheck="false"><button type="button" data-act="showPw">${AUTH.showPw ? 'Hide' : 'Show'}</button></div>`;
+const authScreen = (title, lede, body, back = 'welcome') => `${back ? authNav(back) : ''}<div class="signin onboard form">
+    <div><h1>${title}</h1><p class="lede">${lede}</p></div>
+    <div class="authform">${body}</div>
   </div>`;
+const authBtn = (act, label, busy) => `<p class="err" id="siErr" role="alert">${esc(AUTH.err)}</p>
+      <button class="btn primary block" data-act="${act}" ${AUTH.busy ? 'disabled' : ''}>${AUTH.busy ? busy : label}</button>`;
+function loginStep() {
+  return authScreen(
+    'Welcome back.',
+    'Log in with your school email and password.',
+    `${emailField()}${pwField('Password', 'current-password', 'Your password')}
+      <p class="forgot"><button class="swap" data-act="authMode" data-m="reset">Forgot password?</button></p>
+      ${authBtn('login', 'Log in', 'Logging in...')}
+      <p class="fine">New to TutorU? <button class="swap" data-act="authMode" data-m="signup">Sign up</button></p>`,
+  );
+}
+function resetStep() {
+  return authScreen('Reset your password.', "We'll email you a code, then you make a new password.", `${emailField()}${authBtn('sendCode', 'Email me a code', 'Sending...')}`, 'login');
+}
+function newpwStep() {
+  return authScreen('Make a new password.', `For ${esc(AUTH.email)}.`, `${pwField('New password', 'new-password', 'At least 8 characters')}${authBtn('savePw', 'Save and log in', 'Saving...')}`, '');
 }
 function codeStep() {
   return `<div class="signin onboard verify">
@@ -708,7 +783,7 @@ function home() {
     .sort((a, b) => b[0].rating - a[0].rating || b[0].reviews - a[0].reviews)
     .slice(0, 5);
   let up = '';
-  const nx = S.sessions.filter((s) => sesStatus(s) !== 'declined' && T(s.ta)).sort((a, b) => a.when.localeCompare(b.when))[0];
+  const nx = S.sessions.filter((s) => ['pending', 'booked'].includes(sesStatus(s)) && !isPast(s) && T(s.ta)).sort((a, b) => a.when.localeCompare(b.when))[0];
   if (nx) {
     const t = T(nx.ta),
       wait = sesStatus(nx) === 'pending';
@@ -722,11 +797,11 @@ function home() {
         const c = course(code),
           ts = tasFor(code),
           free = ts.filter((t) => t.kind === 'ta').length;
-        return `<button class="a-card" style="--c:${c.color}" data-act="openClass" data-id="${code}"><span class="k">${c.code}</span><b>${esc(c.title)}</b><span class="m">${ts.length} TAs · ${free} free</span><span class="a-link">See TAs</span></button>`;
+        return `<button class="a-card" style="--c:${c.color}" data-act="openClass" data-id="${code}"><span class="k">${c.code}</span><b>${esc(c.title)}</b><span class="m">${ts.length ? `${plural(ts.length, 'person')} can help${free ? ` · ${free} free` : ''}` : 'No one yet'}</span><span class="a-link">${ts.length ? 'See who' : 'Open'}</span></button>`;
       })
       .join('')}<button class="a-card add" data-act="editClasses">${ic('circle-plus')}Add a class</button></div>
-    <h2 class="a-head">Top rated. <span>The best-reviewed TAs and tutors in your classes.</span></h2>
-    <div class="group a-top">${top.map(([t, c], i) => taRow(t, c, i + 1)).join('')}</div></div>
+    ${top.length ? `<h2 class="a-head">${top[0][0].reviews ? 'Top rated. <span>The best-reviewed TAs and tutors in your classes.</span>' : 'Ready to help. <span>TAs and tutors in your classes.</span>'}</h2>
+    <div class="group a-top">${top.map(([t, c], i) => taRow(t, c, i + 1)).join('')}</div>` : ''}</div>
     <div class="js-results"></div>`;
 }
 function classScreen(code, f = 'all', back = 'Classes') {
@@ -734,8 +809,8 @@ function classScreen(code, f = 'all', back = 'Classes') {
     all = tasFor(code),
     list = all.filter((t) => f === 'all' || t.kind === f),
     free = all.filter((t) => t.kind === 'ta').length;
-  return `${nav(back, c.code)}<header class="class-head" style="--c:${c.color}"><p class="code">${c.code}</p><h1>${esc(c.title)}</h1><p class="sub">${plural(all.length, 'TA')} and tutors · ${free} with free office hours</p></header>${all.length ? freeTimesRow(code) : ''}
-    <div class="seg">${[
+  return `${nav(back, c.code)}<header class="class-head" style="--c:${c.color}"><p class="code">${c.code}</p><h1>${esc(c.title)}</h1><p class="sub">${all.length ? `${plural(all.length, 'person')} can help${free ? ` · ${free} with free office hours` : ''}` : 'No TAs or tutors yet'}</p></header>${all.length ? freeTimesRow(code) : ''}
+    ${all.length ? `<div class="seg">${[
       ['all', 'All'],
       ['ta', 'Course TAs'],
       ['tutor', 'Tutors'],
@@ -743,12 +818,12 @@ function classScreen(code, f = 'all', back = 'Classes') {
       .map(([k, l]) => `<button class="${f === k ? 'on' : ''}" data-act="seg" data-f="${k}">${l}</button>`)
       .join('')}</div>
     <div class="group">${list.map((t) => taRow(t, code)).join('') || '<div class="empty">None yet for this class.</div>'}</div>
-    <p class="foot">Course TAs are confirmed with the department. Tutors got an A or A- in this class and set their own price.</p>
+    <p class="foot">TA office hours are free. Tutors got an A or A- in this class and set their own price.</p>` : `<div class="empty">${ic('users')}<h3>No one here yet</h3>TAs and tutors show up here as soon as they join.</div>`}
     ${S.classes.includes(code) ? '' : `<div class="addclass"><button class="btn secondary block" data-act="addClass" data-id="${code}">${ic('plus')}Add to my classes</button></div>`}`;
 }
 function taScreen(id, code, back) {
   const t = T(id),
-    rv = !DB_HELPERS || t.sample ? [0, 1].map((i) => REVIEW_POOL[(hashStr(id) + i * 2) % REVIEW_POOL.length]) : []; // sample people get sample reviews
+    rv = DB_HELPERS ? REVIEWS[id] || [] : [0, 1].map((i) => REVIEW_POOL[(hashStr(id) + i * 2) % REVIEW_POOL.length]).map(([body, who]) => ({ stars: 5, body, when: `${who} · ${code}` })); // only the demo has sample reviews
   return `${nav(back, t.name)}<div class="ta-head">${av(t, 92)}<h1>${t.name}</h1>
     <span class="badge ${t.kind}">${t.kind === 'ta' ? ic('badge-check') + 'Course TA' : ic('graduation-cap') + 'Tutor'}</span><p class="sub">${esc(t.year)}</p></div>
     <div class="stats"><div><b>${t.reviews ? t.rating.toFixed(1) : 'New'}</b><span>${t.reviews ? plural(t.reviews, 'review') : 'no reviews yet'}</span></div><div><b>${t.sessions}</b><span>sessions</span></div><div><b>${price(t).replace('/hr', '')}</b><span>${t.rate ? 'per hour' : 'office hours'}</span></div></div>
@@ -758,9 +833,9 @@ function taScreen(id, code, back) {
         return `<button class="row has-sq" data-act="openClass" data-id="${k}"><span class="sq" style="background:${c.color}">${c.short}</span><span class="rt"><b>${c.code}</b><span>${esc(c.title)}</span></span><span class="grade">${t.grades && t.grades[k] ? 'Got an ' + t.grades[k] : 'TA'}</span>${ic('chevron-right', 'chev')}</button>`;
       })
       .join('')}</div>
-    <h2 class="glabel">About</h2><div class="group pad">${esc(t.bio)}</div>
-    <h2 class="glabel">Free hours</h2><div class="group">${t.hours.map((h) => `<div class="row hrow"><span class="day">${h[0]}</span><span class="rt"><b style="font-weight:500">${h[1]}</b><span>${ic(h[2] === 'Zoom' ? 'video' : 'map-pin')}${esc(h[2])}</span></span></div>`).join('')}</div>
-    <h2 class="glabel">Reviews</h2><div class="group">${rv.map(([q, who]) => `<div class="review">${stars(5)}<p>${q}</p><small>${who} · ${code}</small></div>`).join('') || `<div class="pad muted">No reviews yet.</div>`}</div>
+    ${t.bio ? `<h2 class="glabel">About</h2><div class="group pad">${esc(t.bio)}</div>` : ''}
+    <h2 class="glabel">Free hours</h2><div class="group">${!t.hours.length ? '<div class="pad muted">None set yet. Send a message to find a time.</div>' : t.hours.map((h) => `<div class="row hrow"><span class="day">${h[0]}</span><span class="rt"><b style="font-weight:500">${h[1]}</b><span>${ic(h[2] === 'Zoom' ? 'video' : 'map-pin')}${esc(h[2])}</span></span></div>`).join('')}</div>
+    <h2 class="glabel">Reviews</h2><div class="group">${rv.map((r) => `<div class="review">${stars(r.stars)}${r.body ? `<p>${esc(r.body)}</p>` : ''}<small>${esc(r.when)}</small></div>`).join('') || `<div class="pad muted">No reviews yet.</div>`}</div>
     <div class="actionbar"><button class="btn secondary" data-act="message" data-id="${id}" data-cid="${code}">${ic('message-circle')}Message</button>${t.taking === false ? `<button class="btn primary" disabled>Not taking requests</button>` : `<button class="btn primary" data-act="book" data-id="${id}" data-cid="${code}">Ask for a time</button>`}</div>`;
 }
 function inbox() {
@@ -785,7 +860,7 @@ function chat(id) {
   const t = T(id),
     th = S.threads[id] || { msgs: [] };
   return `<div class="chat"><div class="nav"><button class="back" data-act="back">${ic('chevron-left')}<span>Back</span></button><span class="nav-title nav-person">${av(t, 32)}${first(t)}</span><span></span></div>
-    <div class="msgs"><p class="stamp">${t.kind === 'ta' ? 'Course TA' : 'Tutor'} · usually replies within an hour</p>${th.msgs.map((m) => `<div class="bub ${m.me ? 'me' : ''}">${esc(m.text)}</div>`).join('')}</div>
+    <div class="msgs"><p class="stamp">${t.kind === 'ta' ? 'Course TA' : 'Tutor'}</p>${th.msgs.map((m) => `<div class="bub ${m.me ? 'me' : ''}">${esc(m.text)}</div>`).join('')}</div>
     <form class="composer" data-form="send" data-id="${id}"><input placeholder="Message ${first(t)}" autocomplete="off"><button aria-label="Send">${ic('arrow-up')}</button></form></div>`;
 }
 function profile() {
@@ -872,9 +947,8 @@ const titleOf = (el) => (el.querySelector('.class-head') ? el._args[0] : el.quer
 const ACT = {
   authMode(d) {
     authKeep();
-    Object.assign(AUTH, { mode: d.m, step: 'email', err: '' });
-    redrawTop();
-    document.getElementById(d.m === 'signup' ? 'first' : 'email')?.focus({ preventScroll: true });
+    Object.assign(AUTH, { mode: d.m, step: 'email', err: '', pw: '', showPw: false });
+    redrawTop(); // nothing is selected on open, so saved names and emails only show once a box is tapped
   },
   pickRole(d) {
     authKeep();
@@ -895,6 +969,10 @@ const ACT = {
       AUTH.err = 'Use your Ohio State email, like buckeye.1@osu.edu';
       return redrawTop();
     }
+    if (AUTH.mode === 'signup' && AUTH.pw.length < 8) {
+      AUTH.err = 'Use at least 8 characters for your password.';
+      return redrawTop();
+    }
     Object.assign(AUTH, ok, { busy: true, err: '' });
     redrawTop();
     try {
@@ -904,7 +982,7 @@ const ACT = {
       Object.assign(AUTH, { busy: false, err: authError(e) });
     }
     redrawTop();
-    document.getElementById(AUTH.step === 'code' ? 'code' : 'email')?.focus({ preventScroll: true });
+    if (AUTH.step === 'code') document.getElementById('code')?.focus({ preventScroll: true });
   },
   resendCode() {
     if (waitLeft()) return;
@@ -932,16 +1010,65 @@ const ACT = {
       document.getElementById('code')?.focus({ preventScroll: true });
       return;
     }
+    if (AUTH.mode === 'reset') {
+      Object.assign(AUTH, { step: 'newpw', busy: false, pw: '' });
+      return redrawTop();
+    }
+    if (AUTH.mode === 'signup')
+      try {
+        await MAIL.setPassword(AUTH.pw); // saved only once the email is proven theirs
+      } catch (e) {
+        // the code is used up now, so only the password is asked for again
+        Object.assign(AUTH, { step: 'newpw', busy: false, err: authError(e) });
+        return redrawTop();
+      }
+    await ACT.signedIn();
+  },
+  showPw() {
+    authKeep();
+    AUTH.showPw = !AUTH.showPw;
+    redrawTop();
+    document.getElementById('pw')?.focus({ preventScroll: true });
+  },
+  async login() {
+    if (AUTH.busy) return;
+    authKeep();
+    const ok = osuEmail(AUTH.email);
+    AUTH.err = !ok ? 'Use your Ohio State email, like buckeye.1@osu.edu' : !AUTH.pw ? 'Type your password.' : '';
+    if (AUTH.err) return redrawTop();
+    await ACT.tryAuth(ok, () => MAIL.login(ok.email, AUTH.pw));
+  },
+  async savePw() {
+    if (AUTH.busy) return;
+    authKeep();
+    AUTH.err = AUTH.pw.length < 8 ? 'Use at least 8 characters for your password.' : '';
+    if (AUTH.err) return redrawTop();
+    await ACT.tryAuth({}, () => MAIL.setPassword(AUTH.pw));
+  },
+  async tryAuth(who, go) {
+    Object.assign(AUTH, who, { busy: true, err: '' });
+    redrawTop();
+    try {
+      await go();
+    } catch (e) {
+      Object.assign(AUTH, { busy: false, err: authError(e) });
+      return redrawTop();
+    }
+    await ACT.signedIn();
+  },
+  // the account is confirmed: load it and open the app
+  async signedIn() {
     const signup = AUTH.mode === 'signup';
     S = fresh();
     S.user = { id: AUTH.id, email: AUTH.email, role: AUTH.role, name: signup ? fullName() : '', verified: true };
-    Object.assign(AUTH, { mode: 'welcome', step: 'email', busy: false, err: '', first: '', last: '', email: '', testCode: '' });
+    Object.assign(AUTH, { mode: 'welcome', step: 'email', busy: false, err: '', first: '', last: '', email: '', pw: '', showPw: false, testCode: '' });
     if (LIVE)
       try {
         await DB.load();
       } catch (e) {
         console.error(e);
-        toast("Signed in, but couldn't load your info. Pull to refresh.");
+        save();
+        return setRoot(offlineScreen);
       }
     save();
     start();
@@ -965,8 +1092,8 @@ const ACT = {
     save();
     if (d.f) {
       changed();
-      pop();
-      if (!S.major) push(majorStep, true);
+      if (S.major) pop();
+      else swap(majorStep, true);
     } else {
       draw(cur());
       push(majorStep, false);
@@ -1061,6 +1188,7 @@ const ACT = {
   },
   openTA(d) {
     push(taScreen, d.id, d.cid, titleOf(cur()));
+    if (LIVE) DB.loadReviews(d.id);
   },
   seg(d) {
     const el = cur();
@@ -1102,6 +1230,7 @@ const ACT = {
   cancelSession(d) {
     const i = S.sessions.findIndex((s) => s.id === d.id),
       s = S.sessions[i];
+    if (!s || (LIVE && /^s\d+$/.test(s.id))) return toast('Still sending. Try again in a second.');
     S.sessions.splice(i, 1);
     if (LIVE) DB.setBooking(s, 'cancelled');
     changed();
@@ -1132,9 +1261,16 @@ const ACT = {
     TP = { name: S.user.name || '', cid: '', grade: 'A', rate: 20, bio: '', err: '' };
     openSheet(applyHTML());
   },
+  async retry() {
+    setRoot(loadingScreen);
+    await boot();
+  },
   signout() {
-    MAIL.signOut();
     DB.stop();
+    clearTimeout(DB.timer);
+    Object.assign(DB, { uid: null, ready: false, timer: null, synced: '' }); // so signing out never saves the empty profile over theirs
+    MAIL.signOut();
+    DB_HELPERS = null;
     S = fresh();
     save();
     AUTH.mode = 'welcome';
@@ -1153,7 +1289,9 @@ document.addEventListener('click', (e) => {
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && e.target.id === 'first') document.getElementById('last')?.focus({ preventScroll: true });
   if (e.key === 'Enter' && e.target.id === 'last') document.getElementById('email')?.focus({ preventScroll: true });
-  if (e.key === 'Enter' && e.target.id === 'email') ACT.sendCode();
+  if (e.key === 'Enter' && e.target.id === 'email') AUTH.mode === 'reset' ? ACT.sendCode() : document.getElementById('pw')?.focus({ preventScroll: true });
+  if (e.key === 'Enter' && e.target.id === 'pw') AUTH.step === 'newpw' ? ACT.savePw() : AUTH.mode === 'login' ? ACT.login() : ACT.sendCode();
+  if (e.key === 'Escape' && sheetEl) closeSheet();
   if (e.key === 'Enter' && e.target.id === 'code') ACT.verifyCode();
 });
 document.addEventListener('input', (e) => {
@@ -1214,6 +1352,7 @@ document.addEventListener('submit', (e) => {
       sid = f.dataset.id;
     if (!text) return;
     const th = S.tthreads[sid] || (S.tthreads[sid] = { msgs: [], cid: '' });
+    inp.value = '';
     th.msgs.push({ me: true, text });
     th.at = Date.now();
     save();
@@ -1229,7 +1368,8 @@ document.addEventListener('submit', (e) => {
   if (!text) return;
   const id = f.dataset.id,
     t = T(id),
-    th = S.threads[id];
+    th = S.threads[id] || (S.threads[id] = { msgs: [], at: Date.now(), cid: t.courses[0] }); // a refresh drops chats with nothing in them yet
+  inp.value = '';
   th.msgs.push({ me: true, text });
   th.at = Date.now();
   save();
@@ -1270,7 +1410,7 @@ let drag = null;
 const project = (v, d = 0.998) => ((v / 1000) * d) / (1 - d);
 $app.addEventListener('pointerdown', (e) => {
   const x = e.clientX - $app.getBoundingClientRect().left;
-  if (stack.length < 2 || x > 24 || sheetEl) return;
+  if (stack.length < 2 || x > 24 || sheetEl || wide.matches) return;
   drag = { x0: e.clientX, top: cur(), under: stack[stack.length - 2], w: $app.clientWidth, hist: [[e.clientX, e.timeStamp]], on: false, id: e.pointerId, x: 0 };
 });
 window.addEventListener('pointermove', (e) => {
@@ -1290,6 +1430,13 @@ window.addEventListener('pointermove', (e) => {
   drag.under.style.transform = `translateX(${-28 + (28 * x) / drag.w}%)`;
   drag.hist.push([e.clientX, e.timeStamp]);
   if (drag.hist.length > 5) drag.hist.shift();
+});
+// the phone's own back swipe took over: put the screens back
+window.addEventListener('pointercancel', () => {
+  if (!drag) return;
+  for (const s of [drag.top, drag.under]) s.style.transition = s.style.transform = '';
+  drag = null;
+  dragging = false;
 });
 window.addEventListener('pointerup', () => {
   if (!drag) return;
@@ -1313,8 +1460,16 @@ window.addEventListener('pointerup', () => {
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 /* ---------- Supabase: the shared database (only when real sign-in emails are on) ---------- */
+const REVIEWS = {}; // helper id -> the reviews students left
+// Tutors type some of this themselves, so only well-formed values reach the page.
+const plain = (s) => String(s ?? '').replace(/[<>"]/g, '');
+const goodHours = (list) =>
+  (Array.isArray(list) ? list : []).filter((h) => Array.isArray(h) && DAYS.includes(h[0]) && /^\d{1,2}:\d\d( [AP]M)? – \d{1,2}:\d\d [AP]M$/.test(h[1])).map((h) => [h[0], h[1], plain(h[2] || 'Campus')]);
 const DB = {
   uid: null,
+  ready: false, // true once the account loaded; nothing is saved to it before that
+  at: 0,
+  edits: 0, // goes up with every change made here
   synced: '',
   timer: null,
   live: null,
@@ -1323,40 +1478,46 @@ const DB = {
     console.error(e);
   },
   async load() {
+    // a refresh gives up if something changed here meanwhile, so an older answer never undoes it
+    const seen = DB.edits,
+      again = DB.ready,
+      stale = () => again && (DB.edits !== seen || !DB.ready);
     const c = await sbClient();
     const {
       data: { session },
     } = await c.auth.getSession();
     if (!session) return false;
     DB.uid = session.user.id;
-    const [p, h, b, m, a] = await Promise.all([
+    const [p, h, b, m, a, rt] = await Promise.all([
       c.from('profiles').select('*').eq('id', DB.uid).maybeSingle(),
       c.from('helpers').select('*').or(`approved.eq.true,user_id.eq.${DB.uid}`),
-      c.from('bookings').select('*').eq('student_id', DB.uid).in('status', ['pending', 'booked', 'declined']).gte('starts_at', new Date(Date.now() - 36e5).toISOString()),
+      c.from('bookings').select('*').eq('student_id', DB.uid).gte('starts_at', new Date(Date.now() - 120 * 864e5).toISOString()),
       c.from('messages').select('*').eq('student_id', DB.uid).order('created_at'),
       c.from('tutor_applications').select('*').eq('user_id', DB.uid).order('created_at', { ascending: false }).limit(1),
+      c.rpc('tutoru_my_ratings'),
     ]);
+    if (stale()) return 'stale';
     const err = [p, h, b, m, a].find((r) => r.error);
     if (err) throw err.error;
     const mine = h.data.find((r) => r.user_id === DB.uid && r.approved);
     S.mine = mine ? mine.id : null;
-    DB_HELPERS = h.data.filter((r) => r.approved).map((r) => ({
+    DB_HELPERS = h.data.filter((r) => r.approved && !r.sample).map((r) => ({
       id: r.id,
       user_id: r.user_id,
       taking: r.taking,
       sample: r.sample,
-      name: r.name,
+      name: plain(r.name) || 'Tutor',
       kind: r.kind,
       year: r.year || '',
-      courses: r.courses,
+      courses: (r.courses || []).map(plain),
       grades: r.grades,
       rate: r.rate,
       rating: +r.rating,
       reviews: r.reviews_count,
       sessions: r.sessions_count,
       bio: r.bio || '',
-      hours: r.hours,
-      formats: r.formats,
+      hours: goodHours(r.hours),
+      formats: ['In person', 'Zoom'].filter((f) => (r.formats || ['In person']).includes(f)),
     }));
     if (!p.data) throw new Error('No profile for this account');
     const pr = p.data;
@@ -1366,13 +1527,19 @@ const DB = {
     S.minor = pr.major ? pr.minor : undefined;
     S.classes = pr.classes || [];
     S.year = pr.year || null;
-    S.sessions = b.data.map((r) => {
+    const over = (r) => Date.parse(r.starts_at) + 36e5 <= Date.now();
+    // coming up: everything still open, plus times the tutor cancelled; past: only sessions that were accepted
+    const rows = b.data.filter((r) =>
+      over(r) ? ['booked', 'done'].includes(r.status) : r.status !== 'cancelled' || (r.cancelled_by && r.cancelled_by !== DB.uid),
+    );
+    S.rated = Object.fromEntries((rt.data || []).map((r) => [r.booking_id, r.stars]));
+    S.sessions = rows.map((r) => {
       const d = new Date(r.starts_at),
         t = DB_HELPERS.find((x) => x.id === r.helper_id);
       return {
         id: r.id,
         ta: r.helper_id,
-        cid: r.course,
+        cid: plain(r.course),
         at: d.getTime(),
         status: r.status,
         when: `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}`,
@@ -1380,7 +1547,7 @@ const DB = {
         time: d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }),
         format: r.format,
         place: r.place || '',
-        rate: t ? t.rate : 0,
+        rate: r.rate ?? (t ? t.rate : 0),
       };
     });
     S.threads = {};
@@ -1388,10 +1555,48 @@ const DB = {
     S.tutor = a.data[0] ? { cid: a.data[0].course, status: a.data[0].status } : null;
     DB.synced = JSON.stringify([S.major, S.minor ?? null, S.classes, S.year ?? null]);
     await DB.loadTaken();
-    if (S.mine) await DB.loadTutor();
-    else Object.assign(S, { reqs: [], tthreads: {}, names: {} });
+    if (S.mine) {
+      if ((await DB.loadTutor(stale)) === 'stale') return 'stale';
+    } else Object.assign(S, { reqs: [], tthreads: {}, names: {} });
     DB.listen();
+    Object.assign(DB, { ready: true, at: Date.now() });
     return true;
+  },
+  // back on this tab or app after a while: get what changed (a phone asleep misses live updates)
+  async refresh() {
+    if (!LIVE || !DB.ready || DB.busy || DB.timer || sheetEl || Date.now() - DB.at < 15000) return;
+    DB.busy = true;
+    const was = S.mine;
+    try {
+      const got = await DB.load();
+      if (!got) return ACT.signout();
+      if (got === 'stale') return DB.ready && setTimeout(() => DB.refresh(), 2000);
+      if (was !== S.mine) return start(); // just approved as a tutor
+      changed();
+      redrawTop();
+    } catch (e) {
+      console.error(e);
+    } finally {
+      DB.busy = false;
+    }
+  },
+  async loadReviews(id) {
+    const { data, error } = await (await sbClient()).from('reviews').select('stars,body,created_at').eq('helper_id', id).order('created_at', { ascending: false }).limit(20);
+    if (error) return console.error(error);
+    REVIEWS[id] = data.map((r) => ({ stars: r.stars, body: r.body, when: `${MONTHS[new Date(r.created_at).getMonth()]} ${new Date(r.created_at).getFullYear()}` }));
+    if (cur() && cur()._fn === taScreen && cur()._args[0] === id) redrawTop();
+  },
+  async review(s, stars, body) {
+    const { error } = await (await sbClient()).from('reviews').insert({ booking_id: s.id, helper_id: s.ta, stars, body: body || null });
+    if (error) {
+      delete S.rated[s.id];
+      changed();
+      redrawTop();
+      return DB.fail(error);
+    }
+    const { data } = await (await sbClient()).from('helpers').select('rating,reviews_count').eq('id', s.ta).maybeSingle();
+    if (data && T(s.ta)) Object.assign(T(s.ta), { rating: +data.rating, reviews: data.reviews_count });
+    changed();
   },
   addMsg(r) {
     const th = S.threads[r.helper_id] || (S.threads[r.helper_id] = { msgs: [], cid: r.course, at: 0 });
@@ -1414,7 +1619,10 @@ const DB = {
             DB.markRead(r.helper_id);
             redrawTop();
             cur().scrollTop = 1e6;
-          } else changed();
+          } else {
+            changed();
+            redrawTop(); // the Messages list may be the page they're on
+          }
         })
         .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'bookings', filter: `student_id=eq.${DB.uid}` }, ({ new: r }) => DB.myBooking(r));
       if (S.mine)
@@ -1430,32 +1638,16 @@ const DB = {
     if (ch) sbClient().then((c) => c.removeChannel(ch));
   },
   syncProfile() {
-    if (!LIVE || !DB.uid) return;
+    if (!LIVE || !DB.uid || !DB.ready) return;
     const now = JSON.stringify([S.major, S.minor ?? null, S.classes, S.year ?? null]);
     if (now === DB.synced) return;
     clearTimeout(DB.timer);
-    DB.timer = setTimeout(async () => {
+    const timer = (DB.timer = setTimeout(async () => {
       const { error } = await (await sbClient()).from('profiles').update({ major: S.major, minor: S.minor ?? null, classes: S.classes, year: S.year ?? null }).eq('id', DB.uid);
+      if (DB.timer === timer) DB.timer = null; // a newer change may already be waiting its turn
       if (error) return DB.fail(error);
       DB.synced = now;
-    }, 500);
-  },
-  async book(s) {
-    const [day, hr] = s.when.split(' '),
-      [y, mo, d] = day.split('-').map(Number),
-      at = new Date(y, mo - 1, d, +hr, parseInt(s.time.split(':')[1]) || 0);
-    const { data, error } = await (await sbClient())
-      .from('bookings')
-      .insert({ helper_id: s.ta, course: s.cid, starts_at: at.toISOString(), format: s.format, place: s.place })
-      .select('id')
-      .single();
-    if (error) {
-      S.sessions = S.sessions.filter((x) => x !== s);
-      changed();
-      return DB.fail(error);
-    }
-    s.id = data.id;
-    save();
+    }, 500));
   },
   async setBooking(s, status) {
     if (!LIVE) return true;
@@ -1468,7 +1660,18 @@ const DB = {
   },
   async send(helperId, cid, body) {
     const { error } = await (await sbClient()).from('messages').insert({ student_id: DB.uid, helper_id: helperId, course: cid || null, body });
-    if (error) DB.fail(error);
+    if (error) DB.unsent(S.threads[helperId], body, error);
+  },
+  // a message that didn't go out leaves the chat and goes back in the box
+  unsent(th, body, e) {
+    console.error(e);
+    const i = th.msgs.findLastIndex((m) => m.me && m.text === body);
+    if (i >= 0) th.msgs.splice(i, 1);
+    changed();
+    redrawTop();
+    const inp = cur().querySelector('.composer input');
+    if (inp && !inp.value) inp.value = body;
+    toast("That message didn't send. Try again.");
   },
   async markRead(helperId) {
     await (await sbClient())
@@ -1482,19 +1685,27 @@ const DB = {
   async apply(course, grade, rate, bio, name) {
     const { error } = await (await sbClient()).from('tutor_applications').insert({ course, grade: grade === 'A-' ? 'A-' : 'A', rate, bio: bio || null, name: name || null });
     if (error) DB.fail(error);
+    return !error;
   },
 };
 
 Object.assign(DB, TUTOR_DB);
+document.addEventListener('visibilitychange', () => !document.hidden && DB.refresh());
+window.addEventListener('online', () => DB.refresh());
 
-(async function boot() {
+async function boot() {
+  history.replaceState({ depth: 0 }, '');
   if (LIVE && S.user) {
+    setRoot(loadingScreen);
     try {
       if (!(await DB.load())) S = fresh();
     } catch (e) {
       console.error(e);
+      return setRoot(offlineScreen); // never the sample people
     }
+    save();
   }
   if (!S.user) authFromLink();
   start();
-})();
+}
+boot();

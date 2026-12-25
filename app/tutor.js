@@ -74,7 +74,7 @@ function requestHTML() {
     day = days[B.day],
     times = day ? slotTimes(t, day.d) : [],
     x = times.find((x) => x.s === B.time);
-  if (!B.format) B.format = t.formats[0];
+  if (!B.format) B.format = t.formats[0] || 'In person';
   const when = day ? (day.label === 'Today' || day.label === 'Tomorrow' ? day.label.toLowerCase() : day.label) : '';
   return `<div class="grabber"></div><div class="sh-head">${av(t, 44)}<span class="rt"><b>Ask ${first(t)} for a time</b><span>${B.cid} · ${t.rate ? `$${t.rate} for 1 hour` : 'Free office hours'}</span></span><button class="x" data-act="closeSheet" aria-label="Close">${ic('x')}</button></div>
     ${
@@ -94,29 +94,51 @@ function requestHTML() {
 
 /* ---------- student: Sessions tab ---------- */
 function studentSessions() {
-  const list = S.sessions.filter((s) => T(s.ta) && !S.dismissed.includes(s.id)).sort((a, b) => a.when.localeCompare(b.when));
+  const all = S.sessions.filter((s) => T(s.ta) && !S.dismissed.includes(s.id)).sort((a, b) => a.when.localeCompare(b.when));
+  const list = all.filter((s) => !isPast(s)),
+    past = all.filter((s) => isPast(s) && ['booked', 'done'].includes(sesStatus(s))).reverse();
+  const pastRow = (s) => {
+    const t = T(s.ta),
+      n = S.rated[s.id];
+    return `<div class="row has-av sess">${av(t, 44)}<span class="rt"><b>${s.cid} · ${first(t)}</b><span>${s.label}, ${s.time}</span></span>${n ? `<span class="rating">${ic('star')}${n}</span>` : `<button class="btn secondary sm" data-act="rate" data-id="${s.id}">Rate</button>`}</div>`;
+  };
   const row = (s) => {
     const t = T(s.ta),
       st = sesStatus(s);
     const tag =
       st === 'pending'
         ? `<span class="st pend">${ic('hourglass')}Waiting for ${esc(first(t))} to accept</span>`
+        : st === 'cancelled'
+          ? `<span class="st no">${ic('circle-x')}${esc(first(t))} cancelled this one</span>`
         : st === 'declined'
           ? `<span class="st no">${ic('circle-x')}${esc(first(t))} can't make this time</span>`
           : `<span class="st ok">${ic('circle-check')}Booked</span>`;
     const btn =
-      st === 'declined'
+      st === 'declined' || st === 'cancelled'
         ? `<button class="cancel" data-act="newTime" data-id="${s.id}" data-cid="${s.cid}">New time</button>`
         : `<button class="cancel" data-act="cancelSession" data-id="${s.id}">Cancel</button>`;
     return `<div class="row has-av sess">${av(t, 44)}<span class="rt"><b>${s.cid} · ${first(t)}</b><span>${s.label}, ${s.time}</span><span class="next">${ic(s.format === 'Zoom' ? 'video' : 'map-pin')} ${esc(s.place)}${s.rate ? ` · $${s.rate}` : ' · Free'}</span>${tag}</span>${btn}</div>`;
   };
   return (
     `<header class="lt"><h1>Sessions</h1></header>` +
-    (list.length
-      ? `<h2 class="glabel">Upcoming.</h2><div class="group">${list.map(row).join('')}</div>
-       <p class="foot">A time is booked once your TA or tutor accepts it. Cancel at least 2 hours ahead so someone else can take the spot.</p>`
+    (list.length || past.length
+      ? `<h2 class="glabel">Upcoming.</h2>${list.length ? `<div class="group">${list.map(row).join('')}</div>
+       <p class="foot">A time is booked once your TA or tutor accepts it. Cancel at least 2 hours ahead so someone else can take the spot.</p>` : '<div class="group pad muted">Nothing coming up.</div>'}
+       ${past.length ? `<h2 class="glabel">Past.</h2><div class="group">${past.map(pastRow).join('')}</div>` : ''}`
       : `<div class="empty">${ic('calendar')}<h3>No sessions yet</h3>Pick a free time with a TA from any of your classes.<br><button class="btn primary" data-act="tab" data-k="classes">Find a TA</button></div>`)
   );
+}
+
+/* ---------- student: rating a finished session ---------- */
+let R = null; // the review being written
+function rateHTML() {
+  const s = S.sessions.find((x) => x.id === R.id),
+    t = T(s.ta);
+  return `<div class="grabber"></div><div class="sh-head">${av(t, 44)}<span class="rt"><b>How was ${first(t)}?</b><span>${s.cid} · ${s.label}</span></span><button class="x" data-act="closeSheet" aria-label="Close">${ic('x')}</button></div>
+    <div class="starpick">${[1, 2, 3, 4, 5].map((n) => `<button class="${n <= R.stars ? 'on' : ''}" data-act="setStars" data-n="${n}" aria-label="${plural(n, 'star')}">${ic('star')}</button>`).join('')}</div>
+    <textarea class="field" id="rBody" maxlength="1000" placeholder="What helped? (optional)">${esc(R.body)}</textarea>
+    <button class="btn primary block" data-act="sendReview" ${R.stars ? '' : 'disabled'}>${R.stars ? 'Post review' : 'Tap a star'}</button>
+    <p class="fine">Other students see your review, not your name.</p>`;
 }
 
 /* ---------- tutor: Today ---------- */
@@ -126,15 +148,16 @@ const meNow = () => T(S.mine);
 function todayScreen() {
   const me = meNow(),
     now = Date.now(),
+    owed = (r) => r.rate ?? me.rate,
     reqs = S.reqs.filter((r) => r.status === 'pending' && r.at > now),
     up = S.reqs.filter((r) => r.status === 'booked' && r.at > now - 36e5),
     done = S.reqs.filter((r) => r.status === 'booked' && r.at <= now - 36e5);
   const head = (r) =>
     `${av(who(r.sid), 44)}<span class="rt"><b>${esc(who(r.sid).name)} · ${r.cid}</b><span>${whenLabel(r.at)}</span><span class="next">${ic(r.format === 'Zoom' ? 'video' : 'map-pin')} ${esc(r.place || r.format)}</span>`;
   const note = !me.hours.length
-    ? `<div class="group pad tnote">${ic('calendar-plus')}<span>Add your free hours in <b>My listing</b> so students can ask for a time.</span></div>`
+    ? `<div class="group pad tnote">${ic('calendar-plus')}<span>Add the hours you're free so students can ask for a time.<br><button class="btn primary sm" data-act="addHours">Add free hours</button></span></div>`
     : me.taking === false
-      ? `<div class="group pad tnote">${ic('pause')}<span>You're not taking new requests. Turn it back on in <b>My listing</b>.</span></div>`
+      ? `<div class="group pad tnote">${ic('pause')}<span>You're not taking new requests.<br><button class="btn primary sm" data-act="toggleTaking">Turn back on</button></span></div>`
       : '';
   return `<header class="lt"><h1>Today</h1></header>${note}
     <h2 class="glabel">Requests. <span>${reqs.length ? 'Accept the ones you want.' : ''}</span></h2>${
@@ -147,7 +170,7 @@ function todayScreen() {
         ? `<div class="group">${up.map((r) => `<div class="row has-av sess">${head(r)}<span class="acts"><button class="btn secondary sm" data-act="openTChat" data-id="${r.sid}" data-cid="${r.cid}">Message</button></span></span><button class="cancel" data-act="tCancel" data-id="${r.id}">Cancel</button></div>`).join('')}</div>`
         : `<div class="group pad muted">Nothing booked yet.</div>`
     }
-    ${me.rate && done.length ? `<h2 class="glabel">This month.</h2><div class="group pad earned"><b>$${done.length * me.rate}</b><span>earned from ${plural(done.length, 'session')}</span></div>` : ''}`;
+    ${done.reduce((n, r) => n + owed(r), 0) ? `<h2 class="glabel">This month.</h2><div class="group pad earned"><b>$${done.reduce((n, r) => n + owed(r), 0)}</b><span>earned from ${plural(done.length, 'session')}</span></div>` : ''}`;
 }
 
 /* ---------- tutor: Messages ---------- */
@@ -181,6 +204,7 @@ function listing() {
     on = me.taking !== false;
   return `<header class="lt"><h1>My listing</h1></header>
     <div class="group"><button class="row kv" data-act="toggleTaking"><span class="rt"><b>Taking new students</b><span>${on ? 'Students can ask for your free times' : 'Off. No new requests'}</span></span><span class="switch ${on ? 'on' : ''}"></span></button></div>
+    <h2 class="glabel">About you.</h2><div class="group"><button class="row kv" data-act="editAbout"><span class="rt"><b>${esc(me.name)}${me.year ? ` · ${esc(me.year)}` : ''}</b><span>${esc(me.bio || 'Say what you help with')}</span></span>${ic('chevron-right', 'chev')}</button></div>
     <h2 class="glabel">Classes.</h2><div class="group">${me.courses
       .map((k) => {
         const c = course(k);
@@ -276,6 +300,12 @@ function courseHits(q) {
     : `<p class="hint">No course matches “${esc(q)}”.</p>`;
 }
 
+let AB = null; // the tutor's own "about you" being edited
+const aboutHTML = () => `<div class="grabber"></div><div class="sh-head"><span class="rt"><b>About you</b><span>Students see this on your page.</span></span><button class="x" data-act="closeSheet" aria-label="Close">${ic('x')}</button></div>
+    <h3 class="sh-label">Year and major</h3><input class="field" id="abYear" maxlength="60" placeholder="Junior, Finance" value="${esc(AB.year)}" autocomplete="off">
+    <h3 class="sh-label">How you help</h3><textarea class="field" id="abBio" maxlength="1000" placeholder="What you help with and how you teach it">${esc(AB.bio)}</textarea>
+    <button class="btn primary block" data-act="saveAbout">Save</button>`;
+
 let H = null; // free hours being added
 const HOUR_OPTS = Array.from({ length: 16 }, (_, i) => {
   const x = i + 7;
@@ -306,6 +336,33 @@ function hKeep() {
 
 /* ---------- taps ---------- */
 const TUTOR_ACT = {
+  rate(d) {
+    R = { id: d.id, stars: 0, body: '' };
+    openSheet(rateHTML());
+  },
+  setStars(d) {
+    R.body = document.getElementById('rBody').value;
+    R.stars = +d.n;
+    setSheet(rateHTML());
+  },
+  sendReview() {
+    R.body = document.getElementById('rBody').value.trim();
+    const s = S.sessions.find((x) => x.id === R.id);
+    S.rated[s.id] = R.stars;
+    if (LIVE) DB.review(s, R.stars, R.body);
+    closeSheet();
+    changed();
+    redrawTop();
+    toast('Review posted. Thank you.');
+  },
+  editAbout() {
+    AB = { year: meNow().year || '', bio: meNow().bio || '' };
+    openSheet(aboutHTML());
+  },
+  saveAbout() {
+    DB.updateMe({ year: document.getElementById('abYear').value.trim(), bio: document.getElementById('abBio').value.trim() });
+    closeSheet();
+  },
   // student
   openTimes(d) {
     push(timesScreen, d.id, 0);
@@ -358,7 +415,7 @@ const TUTOR_ACT = {
     redrawTop();
     if (navigator.vibrate) navigator.vibrate(12);
     setSheet(
-      `<div class="grabber"></div><div class="done"><div class="tick">${ic('send')}</div><h2>Request sent.</h2><p>${B.cid} with ${t.name}<br>${s.label} · ${s.time}<br>${esc(place)}</p><p class="fine">${first(t)} will accept it or decline. You'll see it in Sessions.</p><button class="btn primary block" data-act="closeSheet">Done</button></div>`,
+      `<div class="grabber"></div><div class="done"><div class="tick">${ic('send')}</div><h2>Request sent.</h2><p>${B.cid} with ${t.name}<br>${s.label} · ${s.time}<br>${esc(place)}</p><p class="fine">${first(t)} will accept it or decline. We'll email you as soon as they do.</p><button class="btn primary block" data-act="closeSheet">Done</button></div>`,
     );
   },
   newTime(d) {
@@ -369,13 +426,13 @@ const TUTOR_ACT = {
   },
   // tutor
   accept(d) {
-    TUTOR_ACT.decide(d.id, 'booked', 'Accepted. It’s on their calendar too.');
+    TUTOR_ACT.decide(d.id, 'booked', 'Accepted. We emailed them.');
   },
   decline(d) {
-    TUTOR_ACT.decide(d.id, 'declined', 'Declined. They’ll pick another time.');
+    TUTOR_ACT.decide(d.id, 'declined', 'Declined. We emailed them.');
   },
   tCancel(d) {
-    TUTOR_ACT.decide(d.id, 'cancelled', 'Session cancelled. They’ve been told.');
+    TUTOR_ACT.decide(d.id, 'cancelled', 'Session cancelled. We emailed them.');
   },
   decide(id, status, msg) {
     const r = S.reqs.find((x) => x.id === id);
@@ -494,15 +551,21 @@ const TUTOR_ACT = {
     TP[d.k] = d.k === 'rate' ? +d.v : d.v;
     setSheet(applyHTML());
   },
-  submitApply() {
+  async submitApply() {
     tpKeep();
     TP.err = !S.mine && !TP.name.trim() ? 'Add your name.' : !TP.cid ? 'Pick the class you want to tutor.' : '';
     if (TP.err) return setSheet(applyHTML());
-    S.tutor = { cid: TP.cid, status: 'pending' };
-    if (LIVE) DB.apply(TP.cid, TP.grade, TP.rate, TP.bio.trim(), TP.name.trim());
+    if (TP.busy) return; // a second tap never sends it twice
+    const tp = TP,
+      sheet = sheetEl;
+    tp.busy = true;
+    const sent = !LIVE || (await DB.apply(tp.cid, tp.grade, tp.rate, tp.bio.trim(), tp.name.trim()));
+    tp.busy = false;
+    if (!sent) return;
+    S.tutor = { cid: tp.cid, status: 'pending' };
     changed();
     redrawTop();
-    setSheet(applyHTML('done'));
+    if (sheetEl && sheetEl === sheet) setSheet(applyHTML('done'));
   },
 };
 
@@ -515,7 +578,7 @@ const TUTOR_DB = {
     TAKEN.clear();
     data.forEach((r) => TAKEN.add(r.helper_id + '|' + Date.parse(r.starts_at)));
   },
-  async loadTutor() {
+  async loadTutor(stale) {
     const c = await sbClient(),
       from = dayStart(0);
     from.setDate(1);
@@ -524,14 +587,16 @@ const TUTOR_DB = {
       c.from('messages').select('*').eq('helper_id', S.mine).order('created_at'),
       c.rpc('tutoru_my_students'),
     ]);
+    if (stale && stale()) return 'stale';
     const err = [b, m, n].find((r) => r.error);
     if (err) throw err.error;
     S.names = Object.fromEntries(n.data.map((r) => [r.id, r.handle]));
     S.reqs = b.data.map((r) => ({
       id: r.id,
       sid: r.student_id,
-      cid: r.course,
+      cid: plain(r.course),
       at: Date.parse(r.starts_at),
+      rate: r.rate,
       status: r.status,
       format: r.format,
       place: r.place || '',
@@ -574,7 +639,8 @@ const TUTOR_DB = {
     if (!s || sesStatus(s) === r.status) return;
     const t = T(s.ta),
       n = t ? first(t) : 'Your tutor';
-    if (r.status === 'cancelled') S.sessions = S.sessions.filter((x) => x !== s);
+    const own = r.cancelled_by === DB.uid; // cancelled by themselves on another device
+    if (r.status === 'cancelled' && (own || !r.cancelled_by)) S.sessions = S.sessions.filter((x) => x !== s);
     else s.status = r.status;
     const msg = {
       booked: `${n} accepted · ${s.label}, ${s.time}`,
@@ -583,7 +649,7 @@ const TUTOR_DB = {
     }[r.status];
     changed();
     redrawTop();
-    if (msg) toast(msg);
+    if (msg && !(r.status === 'cancelled' && own)) toast(msg);
   },
   async request(s) {
     const { data, error } = await (await sbClient())
@@ -616,7 +682,7 @@ const TUTOR_DB = {
   },
   async sendT(sid, cid, body) {
     const { error } = await (await sbClient()).from('messages').insert({ student_id: sid, helper_id: S.mine, course: cid || null, body });
-    if (error) DB.fail(error);
+    if (error) DB.unsent(S.tthreads[sid], body, error);
   },
   async updateMe(fields) {
     const me = meNow(),
