@@ -8,25 +8,29 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="TutorU">
 <meta name="theme-color" content="#ffffff">
-<meta name="description" content="Find a TA or tutor for any Ohio State class.">
+<meta name="description" content="Find a TA or tutor for any class.">
 <title>TutorU</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="styles.css">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,600&family=Hanken+Grotesk:wght@600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="styles.css?v=3cd710395d">
 <script src="https://cdn.jsdelivr.net/npm/lucide@1.61.0/dist/umd/lucide.min.js"></script>
 </head>
 <body>
 <div id="app">
+  <div id="wall" aria-hidden="true"><div class="tilt"></div></div>
   <div id="stack"></div>
   <div id="topcover"></div>
   <nav id="tabbar"></nav>
   <div id="toast"><span></span><button>Undo</button></div>
 </div>
-<script src="config.js" onerror="void 0"></script>
-<script src="catalog.js" onerror="void 0"></script>
-<script src="tas.js"></script>
-<script src="tutor.js"></script>
-<script src="app.js"></script>
+<script src="config.js?v=3cd710395d" onerror="void 0"></script>
+<script src="catalog.js?v=3cd710395d" onerror="void 0"></script>
+<script src="tas.js?v=3cd710395d"></script>
+<script src="tutor.js?v=3cd710395d"></script>
+<script src="wall.js?v=3cd710395d"></script>
+<script src="app.js?v=3cd710395d"></script>
 </body>
 </html>

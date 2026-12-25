@@ -134,6 +134,24 @@ textarea {
   opacity: 1;
 }
 
+.unread {
+  width: 9px;
+  height: 9px;
+  flex: none;
+  margin-left: auto;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.msgcols .glabel {
+  padding-top: 20px;
+}
+.say {
+  flex: none;
+  color: var(--accent);
+  font-size: 15px;
+  font-weight: 500;
+}
+
 /* tab bar */
 #tabbar {
   position: absolute;
@@ -158,9 +176,9 @@ textarea {
   flex-direction: column;
   align-items: center;
   gap: 3px;
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 500;
-  color: var(--text3);
+  color: var(--text2);
   padding: 2px 0 4px;
   position: relative;
 }
@@ -288,6 +306,16 @@ button.row:active {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+/* class names show in full */
+.has-sq .rt span {
+  white-space: normal;
+}
+.msgcols .has .rt > span {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  white-space: normal;
 }
 .rt .next {
   font-size: 13px;
@@ -451,7 +479,9 @@ input[type="search"]::-webkit-search-cancel-button {
   width: 100%;
 }
 .btn[disabled] {
-  opacity: 0.35;
+  background: #e8e8ed;
+  color: #55555b;
+  box-shadow: none;
   pointer-events: none;
 }
 .btn .ic {
@@ -536,8 +566,9 @@ input[type="search"]::-webkit-search-cancel-button {
   margin: 0;
   height: 46px;
 }
-.searching .a-hero {
-  padding-top: 12px;
+.screen.searching .a-hero {
+  padding-top: 20px;
+  padding-bottom: 20px;
 }
 .searching .a-hero .eyebrow,
 .searching .a-hero h1,
@@ -575,7 +606,7 @@ input[type="search"]::-webkit-search-cancel-button {
 .a-card .k {
   font-size: 13px;
   font-weight: 600;
-  color: var(--c);
+  color: color-mix(in srgb, var(--c) 68%, #000);
 }
 .a-card b {
   font-size: 21px;
@@ -615,12 +646,128 @@ input[type="search"]::-webkit-search-cancel-button {
   width: 22px;
   font-size: 15px;
   font-weight: 600;
-  color: var(--text3);
+  color: var(--text2);
   text-align: center;
   flex: none;
 }
 .a-top .row {
   --inset: 106px;
+}
+
+/* the website's wall of classes drifts behind this page; the page itself is two sheets of frosted glass over it */
+#wall {
+  --wbg: #f4efe6;
+  --paper: #fbf9f4;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--wbg);
+  opacity: 0;
+  visibility: hidden;
+}
+#wall.on {
+  opacity: 1;
+  visibility: visible;
+}
+#wall .tilt {
+  position: absolute;
+  inset: -25% -10%;
+  display: flex;
+  gap: 18px;
+  justify-content: center;
+  transform: perspective(1800px) rotateX(24deg) rotateZ(-9deg) scale(1.05);
+}
+#wall .col {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  width: 210px;
+  flex: none;
+  will-change: transform;
+}
+#wall .face {
+  --k: #16181d;
+  --mix: 9%;
+  width: 210px;
+  height: 150px;
+  flex: none;
+  border-radius: 22px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background: color-mix(in srgb, var(--k) var(--mix), var(--paper));
+  color: var(--ink, var(--k));
+}
+#wall .kb {
+  --k: #2456c4;
+  --mix: 11%;
+}
+#wall .kr {
+  --k: #8e1b2b;
+  --mix: 13%;
+}
+#wall .kg {
+  --k: #1f5a43;
+  --mix: 16%;
+}
+#wall .ky {
+  --k: #cfa95e;
+  --mix: 34%;
+  --ink: #93702f;
+}
+#wall .kw {
+  --mix: 0%;
+  box-shadow: inset 0 0 0 1px rgba(22, 24, 29, 0.12);
+}
+#wall .face b {
+  font: 600 25px / 1.02 Newsreader, Georgia, serif;
+  letter-spacing: -0.02em;
+}
+#wall .face span {
+  font: 600 12px / 1.4 "Hanken Grotesk", var(--sans);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+.screen:has(.a-hero) {
+  --surface: rgba(255, 255, 255, 0.58);
+  --surface2: rgba(255, 255, 255, 0.85);
+  --text2: #45454b;
+  background: none;
+  filter: none;
+}
+.a-hero,
+.js-body,
+.js-results:not(:empty) {
+  margin: 12px;
+  border-radius: 28px;
+  /* clear glass: light catches the top left corner and the rim */
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0.3) 38%, rgba(255, 255, 255, 0.38));
+  backdrop-filter: blur(9px) saturate(1.7) brightness(1.04);
+  -webkit-backdrop-filter: blur(9px) saturate(1.7) brightness(1.04);
+  box-shadow:
+    0 30px 60px -36px rgba(20, 20, 30, 0.45),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.95),
+    inset 1.5px 0 0 rgba(255, 255, 255, 0.6),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.55),
+    inset 0 -14px 30px -18px rgba(255, 255, 255, 0.8);
+}
+.a-hero {
+  padding-bottom: 24px;
+}
+.js-body,
+.js-results:not(:empty) {
+  padding-bottom: 18px;
+  overflow: hidden;
+}
+.js-body .a-head:first-child,
+.js-results .glabel:first-child {
+  padding-top: 26px;
+}
+
+.a-hero .searchbar {
+  background: rgba(255, 255, 255, 0.78);
 }
 
 /* class page */
@@ -631,7 +778,7 @@ input[type="search"]::-webkit-search-cancel-button {
 .class-head .code {
   font-size: 14px;
   font-weight: 600;
-  color: var(--c, var(--accent));
+  color: color-mix(in srgb, var(--c, var(--accent)) 72%, #000);
 }
 .class-head h1 {
   font-size: 34px;
@@ -1213,6 +1360,7 @@ textarea.field {
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08), 0 4px 14px rgba(0, 0, 0, 0.08);
 }
 .signin h1 {
+  text-wrap: balance;
   font-size: 40px;
   font-weight: 600;
   letter-spacing: -0.03em;
@@ -1220,6 +1368,7 @@ textarea.field {
   margin-top: 26px;
 }
 .signin .lede {
+  text-wrap: balance;
   font-size: 19px;
   color: var(--text2);
   margin-top: 10px;
@@ -1765,37 +1914,140 @@ textarea.field {
 #tabbar .brand {
   display: none;
 }
+.mbrand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: max-content;
+  min-height: 44px;
+  margin: 6px 0 0 20px;
+  font: 600 20px / 1 Newsreader, Georgia, serif;
+  color: var(--text);
+  text-decoration: none;
+}
+/* over the class wall it sits on its own piece of glass */
+.screen:has(.a-hero) .mbrand {
+  margin: 10px 0 0 12px;
+  padding: 0 16px 0 7px;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(9px);
+  -webkit-backdrop-filter: blur(9px);
+}
+.mbrand img {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+}
+.mbrand + .lt {
+  padding-top: 8px;
+}
 
-/* ---------- on a computer: a normal website, with the same tabs in a bar across the top ---------- */
+/* on a phone the two areas stack; chats already going come first */
+@media (max-width: 819px) {
+  /* every line of a Top rated row shows in full */
+  .a-top .row {
+    --inset: 92px;
+    gap: 10px;
+  }
+  .a-top .a-rank {
+    width: 14px;
+  }
+  /* every class shows at once, two across */
+  .shelf {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    padding: 0 16px 6px;
+    overflow: visible;
+  }
+  .a-card {
+    width: auto;
+    height: auto;
+    min-height: 168px;
+    padding: 16px 13px;
+  }
+  .a-card b {
+    font-size: 17px;
+    -webkit-line-clamp: 4;
+    overflow-wrap: break-word;
+  }
+  .a-card .m {
+    padding-bottom: 12px;
+  }
+  .a-top .rt span {
+    white-space: normal;
+  }
+  .msgcols {
+    display: flex;
+    flex-direction: column;
+  }
+  .msgcols .has {
+    order: -1;
+  }
+  .msgcols .say {
+    display: none;
+  }
+}
+
+/* ---------- on a computer: a normal website, with the same tabs down the left side ---------- */
 @media (min-width: 820px) {
   #app {
-    --top: 72px;
+    --top: 0px;
     --bot: 0px;
-    --side: max(24px, calc(50vw - 380px));
+    --side: max(24px, calc(50% - 380px));
+  }
+  #app.setup {
+    --top: 72px;
   }
   #topcover {
     display: none;
   }
+  /* the tabs: a slim bar of icons on the left that opens to show the names when the mouse is on it */
+  #stack {
+    position: absolute;
+    inset: 0 0 0 76px;
+  }
+  .setup #stack {
+    left: 0;
+  }
   #tabbar,
   .notabs #tabbar {
+    right: auto;
     top: 0;
-    bottom: auto;
-    height: 72px;
-    align-items: center;
-    gap: 4px;
-    padding: 0 max(24px, calc(50vw - 520px));
+    bottom: 0;
+    width: 76px;
+    flex-direction: column;
+    gap: 6px;
+    padding: 16px 12px;
+    overflow: hidden;
     border-top: 0;
-    border-bottom: 0.5px solid var(--line);
+    border-right: 0.5px solid var(--line);
     transform: none;
+    transition:
+      width 0.32s var(--ease),
+      box-shadow 0.32s;
   }
-  #tabbar .brand {
-    display: flex;
+  #tabbar .brand,
+  #tabbar button {
     flex: none;
+    display: flex;
     flex-direction: row;
     align-items: center;
-    gap: 10px;
-    margin-right: auto;
-    padding: 0;
+    justify-content: flex-start;
+    gap: 14px;
+    width: 100%;
+    height: 48px;
+    padding: 0 15px;
+    border-radius: 14px;
+    font-size: 16px;
+    white-space: nowrap;
+    color: var(--text2);
+    transition: background 0.15s;
+  }
+  #tabbar .brand {
+    margin-bottom: 18px;
+    padding: 0 7px;
     color: var(--text);
     font-size: 21px;
     font-weight: 600;
@@ -1803,34 +2055,67 @@ textarea.field {
     text-decoration: none;
   }
   #tabbar .brand img {
-    width: 36px;
-    height: 36px;
-    border-radius: 9px;
+    width: 38px;
+    height: 38px;
+    flex: none;
+    border-radius: 10px;
     box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08);
   }
-  #tabbar button:not(.brand) {
-    flex: none;
-    flex-direction: row;
-    gap: 7px;
-    height: 40px;
-    padding: 0 16px;
-    border-radius: 980px;
-    font-size: 15px;
-    color: var(--text2);
-    transition: background 0.15s;
-  }
-  #tabbar button:not(.brand).on {
+  #tabbar button:hover {
     background: var(--surface);
+    color: var(--text);
+  }
+  #tabbar button.on {
+    background: color-mix(in srgb, var(--accent) 9%, #fff);
     color: var(--accent);
   }
+  #tabbar .t-profile {
+    margin-top: auto;
+  }
   #tabbar .ic {
-    width: 19px;
-    height: 19px;
+    width: 22px;
+    height: 22px;
+  }
+  #tabbar .brand span {
+    font-family: Newsreader, Georgia, serif;
+  }
+  #tabbar .brand span,
+  #tabbar button > span:not(.dot) {
+    opacity: 0;
+    transition: opacity 0.2s;
   }
   #tabbar .dot {
-    position: static;
+    top: 5px;
+    left: 28px;
   }
-  .setup #tabbar button:not(.brand) {
+  #tabbar.wide {
+    width: 216px;
+    background: rgba(255, 255, 255, 0.94);
+    box-shadow: 18px 0 50px -20px rgba(20, 20, 30, 0.28);
+  }
+  #tabbar.wide .brand span,
+  #tabbar.wide button > span:not(.dot) {
+    opacity: 1;
+  }
+  /* signing in or setting up: only the logo, across the top */
+  .setup #tabbar {
+    right: 0;
+    bottom: auto;
+    width: auto;
+    height: 72px;
+    padding: 12px;
+    border: 0;
+    box-shadow: none;
+    background: var(--bar);
+  }
+  .setup #tabbar .brand {
+    width: auto;
+    margin: 0;
+  }
+  .setup #tabbar .brand span {
+    opacity: 1;
+  }
+  .setup #tabbar button {
     display: none;
   }
   .screen {
@@ -1842,10 +2127,19 @@ textarea.field {
     display: block;
   }
   .screen:has(.a-hero) {
-    --side: max(24px, calc(50vw - 520px));
+    --side: 20px;
+  }
+  .screen:has(.msgcols) {
+    --side: max(24px, calc(50% - 640px));
+  }
+  .msgcols {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    align-items: start;
   }
   .screen:has(.signin) {
-    --side: max(24px, calc(50vw - 230px));
+    --side: max(24px, calc(50% - 230px));
   }
   .screen::after {
     height: 64px;
@@ -1867,7 +2161,13 @@ textarea.field {
     padding-top: 36px;
   }
   .a-hero {
-    padding-top: 56px;
+    margin: 20px 0 16px;
+    padding: 48px 24px 44px;
+  }
+  .js-body,
+  .js-results:not(:empty) {
+    margin: 0;
+    padding-bottom: 26px;
   }
   .a-hero h1 {
     font-size: 60px;
@@ -1881,13 +2181,16 @@ textarea.field {
     height: 52px;
   }
   .shelf {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(232px, 1fr));
+    flex-wrap: wrap;
     padding: 0 16px;
     overflow: visible;
   }
   .a-card {
+    flex: 1 1 150px;
     width: auto;
+  }
+  .mbrand {
+    display: none;
   }
   .signin {
     min-height: 0;
@@ -1933,7 +2236,7 @@ textarea.field {
   #toast {
     left: 50%;
     right: auto;
-    top: 88px;
+    top: 24px;
     bottom: auto;
     min-width: 320px;
     margin-left: -160px;

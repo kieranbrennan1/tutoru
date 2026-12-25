@@ -60,7 +60,7 @@ nav > * { pointer-events: auto; }
 /* no bar behind it: the links and buttons float on top of everything as you scroll */
 .logo { display: flex; align-items: center; gap: 10px; font-size: 23px; line-height: 1; }
 .logo img { width: 34px; height: 34px; border-radius: 9px; }
-.links { position: relative; display: flex; gap: 2px; margin: 0 auto; padding: 5px; border-radius: 999px; font-weight: 500; font-size: 15.5px; color: var(--muted);
+.links { position: absolute; left: 50%; translate: -50% 0; display: flex; gap: 2px; padding: 5px; border-radius: 999px; font-weight: 500; font-size: 15.5px; color: var(--muted);
   background: color-mix(in srgb, var(--paper) 45%, transparent); backdrop-filter: blur(14px) saturate(1.4); -webkit-backdrop-filter: blur(14px) saturate(1.4);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 8%, transparent); transition: background .4s, box-shadow .4s; }
 nav.over .links { background: color-mix(in srgb, var(--paper) 88%, transparent); color: color-mix(in srgb, var(--ink) 75%, var(--bg)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 10%, transparent), 0 14px 34px -16px rgba(20, 20, 30, .35); }
@@ -68,7 +68,7 @@ nav.over .links { background: color-mix(in srgb, var(--paper) 88%, transparent);
 .links a:hover, .links a.on { color: var(--ink); }
 .links .glow { position: absolute; z-index: 0; top: 5px; bottom: 5px; left: 0; width: 0; border-radius: 999px; background: var(--paper); box-shadow: 0 2px 10px -4px rgba(20, 20, 30, .25), inset 0 0 0 1px var(--line); opacity: 0;
   transition: left .45s var(--ease), width .45s var(--ease), opacity .3s; }
-.navbtns { display: flex; gap: 10px; }
+.navbtns { display: flex; gap: 10px; margin-left: auto; }
 
 .hero { position: relative; height: max(100vh, 700px); overflow: hidden; }
 .wall { position: absolute; inset: -20% -10%; display: flex; gap: 18px; justify-content: center; pointer-events: none; }
@@ -89,12 +89,12 @@ nav.over .links { background: color-mix(in srgb, var(--paper) 88%, transparent);
 .panel { position: absolute; left: 50%; top: 52%; translate: -50% -50%; z-index: 5; width: min(760px, calc(100% - 32px)); text-align: center; padding: clamp(30px, 5vw, 56px) clamp(22px, 5vw, 64px);
   background: var(--panel); border-radius: 36px; backdrop-filter: blur(22px) saturate(1.3); -webkit-backdrop-filter: blur(22px) saturate(1.3); box-shadow: 0 40px 90px -40px rgba(20, 20, 30, .35), inset 0 0 0 1px rgba(255, 255, 255, .7); }
 h1 { font-size: clamp(44px, 6vw, 88px); line-height: 1; }
-.panel p { color: var(--muted); font-size: clamp(16px, 1.5vw, 20px); margin: 22px auto 0; max-width: 520px; }
+.panel p { color: var(--muted); font-size: clamp(16px, 1.5vw, 20px); margin: 22px auto 0; max-width: 520px; text-wrap: balance; }
 .panel .btns { display: flex; gap: 12px; justify-content: center; margin-top: 30px; flex-wrap: wrap; }
 .panel .btns .pill { height: 56px; padding: 0 28px; font-size: 16.5px; }
 
 /* how it works */
-.how { padding: 70px 0 80px; }
+.how { padding: 100px 0 80px; }
 .box { margin-top: 36px; border-radius: 36px; background: var(--paper); box-shadow: 0 0 0 1px var(--line), 0 40px 80px -50px rgba(0, 0, 0, .25); display: grid; grid-template-columns: 1fr 1fr; overflow: hidden; }
 .tabs { padding: 34px; display: grid; grid-template-rows: repeat(3, 1fr); gap: 12px; }
 .tab { position: relative; overflow: hidden; text-align: left; padding: 30px 34px; border-radius: 26px; display: flex; flex-direction: column; justify-content: center; transition: background .4s var(--ease), transform .4s var(--ease); }
@@ -372,7 +372,7 @@ textarea.in { height: 100px; padding: 13px 16px; resize: vertical; line-height: 
   .shot { padding: 26px 14px; } .prev { padding: 22px 20px; } .prev h4 { font-size: 26px; }
   .faq .grid { gap: 10px; }
   .side { padding: 30px 26px; } .side h3 { font-size: 36px; }
-  .how { padding: 56px 0 60px; } .pair { padding-bottom: 60px; } .faq { padding: 40px 0 20px; } .end { padding: 50px 0 60px; }
+  .how { padding: 86px 0 60px; } .pair { padding-bottom: 60px; } .faq { padding: 40px 0 20px; } .end { padding: 50px 0 60px; }
 }
 </style>
 </head>
@@ -380,14 +380,14 @@ textarea.in { height: 100px; padding: 13px 16px; resize: vertical; line-height: 
 <nav id="nav">
   <a class="logo" href="#top"><img src="logo.svg" alt="">TutorU</a>
   <div class="links"><span class="glow"></span><a href="#how">How it works</a><a href="#students">Students</a><a href="#tutors">Tutors</a><a href="#questions">Questions</a></div>
-  <div class="navbtns"><a class="pill white" href="#login" data-auth="login">Log in</a><a class="pill red" href="#signup" data-auth="signup">Sign up<span class="ar">→</span></a></div>
+  <div class="navbtns"><a class="pill red" href="#signup" data-auth="classes">My classes<span class="ar">→</span></a></div>
 </nav>
 <header class="hero" id="top">
   <div class="wall" id="wall" aria-hidden="true"><div class="tilt" id="tilt"></div></div>
   <div class="panel">
     <h1>Every class has someone who <em>already aced it.</em></h1>
     <p>Find a TA or tutor for any class you're taking.</p>
-    <div class="btns"><a class="pill red mag" href="#signup" data-auth="signup">Find my tutor<span class="ar">→</span></a><a class="pill white mag" href="#tutors">I'm a tutor<span class="ar">→</span></a></div>
+    <div class="btns"><a class="pill red mag" href="#signup" data-auth="signup">Find my tutor<span class="ar">→</span></a><a class="pill white mag" href="#tutor" data-auth="tutor">I'm a tutor<span class="ar">→</span></a></div>
   </div>
 </header>
 
@@ -403,8 +403,8 @@ textarea.in { height: 100px; padding: 13px 16px; resize: vertical; line-height: 
       <div class="shot"><div class="stage" aria-hidden="true">
         <div class="prev on"><h4>Create your <em>account.</em></h4><p class="ps">We email you a code to confirm it’s you.</p>
           <div class="role"><button class="on">I'm a student</button><button>I'm a tutor</button></div>
-          <div class="duo"><div><p class="fl">First name</p><p class="in">Brutus</p></div><div><p class="fl">Last name</p><p class="in">Buckeye</p></div></div>
-          <p class="fl">School email</p><p class="in">buckeye.1@osu.edu</p>
+          <div class="duo"><div><p class="fl">First name</p><p class="in">Sam</p></div><div><p class="fl">Last name</p><p class="in">Lee</p></div></div>
+          <p class="fl">School email</p><p class="in">you@school.edu</p>
           <p class="pill red go">Email me a code</p></div>
         <div class="prev"><div class="bar"><i style="width:100%"></i></div><p class="pe">Step 4 of 4</p><h4>What are you <em>taking?</em></h4><p class="ps">Pick your classes to see who can help with each one.</p>
           <div class="ctl"><p class="mini on"><span><b>MATH 1151</b>Calculus I</span><i class="ck"></i></p><p class="mini on"><span><b>ECON 2001.01</b>Microeconomics</span><i class="ck"></i></p>
@@ -506,9 +506,15 @@ textarea.in { height: 100px; padding: 13px 16px; resize: vertical; line-height: 
   /* ---------- top bar ---------- */
   const nav = document.getElementById('nav');
   const navLinks = [...document.querySelectorAll('.links a')];
+  let clicked = null;
+  navLinks.forEach((a) => a.addEventListener('click', () => { clicked = a; onScroll(); }));
   const onScroll = () => {
-    let cur = null;
-    for (const a of navLinks) { const s = document.querySelector(a.getAttribute('href')); if (s && s.getBoundingClientRect().top < innerHeight * .4) cur = a; }
+    let cur = null, at = -1e9;
+    // Students and Tutors sit side by side: the one that was clicked is marked, otherwise the first
+    for (const a of navLinks) {
+      const s = document.querySelector(a.getAttribute('href')), t = s ? s.getBoundingClientRect().top : 1e9;
+      if (t < innerHeight * .4 && (t > at + 80 || a === clicked)) { cur = a; at = t; }
+    }
     navLinks.forEach((a) => a.classList.toggle('on', a === cur));
     nav.classList.toggle('over', scrollY > 10);
     if (!hovering) moveGlow(cur);
@@ -526,7 +532,7 @@ textarea.in { height: 100px; padding: 13px 16px; resize: vertical; line-height: 
     const id = a.getAttribute('href'), el = id === '#top' ? document.body : document.querySelector(id);
     if (!el) return;
     e.preventDefault();
-    const to = id === '#top' ? 0 : Math.max(0, el.getBoundingClientRect().top + scrollY - 64);
+    const to = id === '#top' ? 0 : Math.max(0, el.getBoundingClientRect().top + scrollY - (id === '#how' ? 0 : 64));
     if (reduce || !M) return scrollTo(0, to);
     glide && glide.stop();
     const d = Math.abs(to - scrollY);
@@ -858,6 +864,7 @@ textarea.in { height: 100px; padding: 13px 16px; resize: vertical; line-height: 
   };
   const open = (mode) => {
     shown = '';
+    if (mode === 'classes') mode = 'signup'; // My classes: logged in goes straight there, anyone else signs up first
     if (signedIn()) {
       const s = stored();
       if (s.user.role === 'tutor' || !needsSetup(s)) return (location.href = APP);
@@ -872,11 +879,11 @@ textarea.in { height: 100px; padding: 13px 16px; resize: vertical; line-height: 
     box.classList.add('on');
   };
   const close = () => { keep(); box.classList.remove('on'); document.documentElement.classList.remove('locked'); topBar(); };
-  // already logged in: one button to their TutorU instead of Log in and Sign up
+  // already logged in: My classes is a plain link straight to the app
   const topBar = () => {
     if (!signedIn()) return;
     const b = document.querySelector('.navbtns');
-    b.innerHTML = '<a class="pill red" href="app/">My TutorU<span class="ar">→</span></a>';
+    b.innerHTML = '<a class="pill red" href="app/">My classes<span class="ar">→</span></a>';
   };
 
   // after the code: the app reads this to know who signed in (with email on, it also finds the same account's session)

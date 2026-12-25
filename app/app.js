@@ -96,7 +96,11 @@ function tasFor(code) {
   list.forEach((t) => {
     if (t.id.startsWith('g-')) GEN_INDEX[t.id] = t;
   });
-  return [...list].sort((a, b) => (a.kind === b.kind ? b.rating - a.rating : a.kind === 'ta' ? -1 : 1));
+  return [...list].sort(byStars);
+}
+// highest stars first (then the most reviews); people nobody has rated yet come last
+function byStars(a, b) {
+  return !!b.reviews - !!a.reviews || b.rating - a.rating || b.reviews - a.reviews;
 }
 const T = (id) => allTAs().find((t) => t.id === id) || GEN_INDEX[id];
 // make sure every TA we have saved is loaded
@@ -280,8 +284,10 @@ function syncChrome() {
   const setup = !S.user || (tutorView() ? !S.mine : !S.classes.length) || !!top.querySelector('.onboard');
   $app.classList.toggle('setup', setup); // signing in or setting up: no tabs at all
   $app.classList.toggle('notabs', setup || !!top.querySelector('.chat'));
+  if (typeof WALL !== 'undefined') WALL.set(stack[0]._fn === home, top._fn === home && !sheetEl); // only decoration: the app works without it
   document.getElementById('topcover').classList.toggle('on', !top.classList.contains('pushed') && top.scrollTop > 8);
   drawTabs();
+  askRating();
 }
 function setRoot(fn, args = []) {
   if (stack.length > 1) history.go(1 - stack.length); // the browser's back button starts again from here
@@ -320,6 +326,7 @@ function pop(fromBrowser) {
   if (fromBrowser !== true) history.back();
   const el = stack.pop(),
     under = cur();
+  draw(under); // it may have changed while covered (a message sent from the chat on top)
   el.style.transition = '';
   under.style.transition = '';
   el.getBoundingClientRect();
@@ -337,7 +344,7 @@ window.addEventListener('popstate', (e) => {
   const depth = (e.state && e.state.depth) || 0;
   if (depth < stack.length - 1) {
     if (sheetEl) {
-      closeSheet();
+      ACT.closeSheet();
       return history.pushState({ depth: stack.length - 1 }, '');
     }
     while (stack.length - 1 > depth) pop(true);
@@ -374,13 +381,20 @@ function drawTabs() {
     asks = S.reqs.filter((r) => r.status === 'pending' && r.at > Date.now()).length;
   const dot = (k) =>
     (k === 'messages' || k === 'tmsgs') && unread ? unread : k === 'sessions' && live ? live : k === 'today' && asks ? asks : 0;
-  // the logo shows on a computer: it goes to the first tab, or to the website before signing in
-  const brand = `<img src="icons/logo.svg" alt="">TutorU`,
-    logo = S.user ? `<button class="brand" data-act="tab" data-k="${tv ? 'today' : 'classes'}">${brand}</button>` : `<a class="brand" href="../">${brand}</a>`;
+  // the logo shows on a computer and always goes to the website's home page
+  const logo = `<a class="brand" href="../" aria-label="TutorU home page"><img src="icons/logo.svg" alt=""><span>TutorU</span></a>`;
   document.getElementById('tabbar').innerHTML = logo + (tv ? TTABS : TABS)
-    .map(([k, i, l]) => `<button class="${S.tab === k ? 'on' : ''}" ${S.tab === k ? 'aria-current="page"' : ''} data-act="tab" data-k="${k}">${ic(i)}<span>${l}</span>${dot(k) ? `<span class="dot">${dot(k)}</span>` : ''}</button>`)
+    .map(([k, i, l]) => `<button class="t-${k} ${S.tab === k ? 'on' : ''}" ${S.tab === k ? 'aria-current="page"' : ''} data-act="tab" data-k="${k}">${ic(i)}<span>${l}</span>${dot(k) ? `<span class="dot">${dot(k)}</span>` : ''}</button>`)
     .join('');
   icons();
+}
+// on a computer the bar opens while a mouse is over it or the keyboard is in it; a tap on a tablet doesn't leave it open
+{
+  const bar = document.getElementById('tabbar');
+  bar.addEventListener('pointerenter', (e) => e.pointerType === 'mouse' && bar.classList.add('wide'));
+  bar.addEventListener('pointerleave', () => bar.classList.remove('wide'));
+  bar.addEventListener('focusin', (e) => e.target.matches(':focus-visible') && bar.classList.add('wide'));
+  bar.addEventListener('focusout', (e) => !bar.contains(e.relatedTarget) && !bar.matches(':hover') && bar.classList.remove('wide'));
 }
 const ROOTS = { classes: home, sessions: studentSessions, messages: inbox, profile, today: todayScreen, tmsgs: tInbox, listing };
 // Ohio State semester for a date (roughly: Spring starts after autumn finals, Summer mid-May, Autumn mid-August).
@@ -585,7 +599,7 @@ function signin() {
   return `<div class="signin onboard">
     <div>
       <img class="app-logo" src="icons/logo.svg" alt="TutorU">
-      <h1>Find a tutor for any Ohio State class.</h1>
+      <h1>Find a tutor for any class.</h1>
       <p class="lede">Every TA and tutor for your classes, in one place.</p>
       <div class="steps">
         <div><span class="n">1</span><p><b>Sign up with your school email</b><span>We email you a code, so only real students and tutors get in.</span></p></div>
@@ -778,9 +792,11 @@ function classesStep(fromProfile) {
 }
 
 /* ---------- main screens ---------- */
+// on a phone the logo sits at the top of each main page (on a computer it's in the left bar); both go to the website's home page
+const phoneLogo = '<a class="mbrand" href="../" aria-label="TutorU home page"><img src="icons/logo.svg" alt=""><span>TutorU</span></a>';
 function home() {
   const top = myTAs()
-    .sort((a, b) => b[0].rating - a[0].rating || b[0].reviews - a[0].reviews)
+    .sort((a, b) => byStars(a[0], b[0]))
     .slice(0, 5);
   let up = '';
   const nx = S.sessions.filter((s) => ['pending', 'booked'].includes(sesStatus(s)) && !isPast(s) && T(s.ta)).sort((a, b) => a.when.localeCompare(b.when))[0];
@@ -789,9 +805,9 @@ function home() {
       wait = sesStatus(nx) === 'pending';
     up = `<h2 class="a-head">Up next. <span>${wait ? `Waiting for ${esc(first(t))} to accept.` : 'Your next session.'}</span></h2><div class="group"><button class="row has-av upnext" data-act="tab" data-k="sessions">${av(t, 40)}<span class="rt"><b>${nx.cid} with ${first(t)}</b><span>${nx.label} · ${nx.time} · ${esc(nx.place)}</span></span>${ic('chevron-right', 'chev')}</button></div>`;
   }
-  return `<header class="a-hero"><p class="eyebrow">Ohio State</p><h1>Find your TA.</h1><p class="a-sub">Every TA and tutor for your classes. All in one place.</p>${searchField('Search classes or TAs')}</header>
+  return `${phoneLogo}<header class="a-hero"><h1>Find your TA.</h1><p class="a-sub">Every TA and tutor for your classes. All in one place.</p>${searchField('Search classes or TAs')}</header>
     <div class="js-body">${up}
-    <h2 class="a-head">Your classes. <span>Tap one to see who can help.</span></h2>
+    <h2 class="a-head">Your classes. <span>Pick one to see who can help.</span></h2>
     <div class="shelf">${S.classes
       .map((code) => {
         const c = course(code),
@@ -838,24 +854,34 @@ function taScreen(id, code, back) {
     <h2 class="glabel">Reviews</h2><div class="group">${rv.map((r) => `<div class="review">${stars(r.stars)}${r.body ? `<p>${esc(r.body)}</p>` : ''}<small>${esc(r.when)}</small></div>`).join('') || `<div class="pad muted">No reviews yet.</div>`}</div>
     <div class="actionbar"><button class="btn secondary" data-act="message" data-id="${id}" data-cid="${code}">${ic('message-circle')}Message</button>${t.taking === false ? `<button class="btn primary" disabled>Not taking requests</button>` : `<button class="btn primary" data-act="book" data-id="${id}" data-cid="${code}">Ask for a time</button>`}</div>`;
 }
+// Two areas: people suggested (the TAs and tutors in their classes and anyone they've booked, highest stars first), and the chats they've started.
 function inbox() {
   const ids = Object.keys(S.threads)
     .filter((id) => T(id) && S.threads[id].msgs.length)
     .sort((a, b) => S.threads[b].at - S.threads[a].at);
-  return (
-    `<header class="lt"><h1>Messages</h1></header>` +
-    (ids.length
-      ? `<div class="group" style="margin-top:8px">${ids
-          .map((id) => {
-            const t = T(id),
-              th = S.threads[id],
-              last = th.msgs[th.msgs.length - 1];
-            return `<button class="row has-av" data-act="openChat" data-id="${id}">${av(t, 48)}<span class="rt"><b>${t.name}${th.unread ? '<span style="width:9px;height:9px;border-radius:50%;background:var(--accent);margin-left:auto"></span>' : ''}</b><span>${last.me ? 'You: ' : ''}${esc(last.text)}</span></span>${ic('chevron-right', 'chev')}</button>`;
-          })
-          .join('')}</div>`
-      : `<div class="empty">${ic('message-circle')}<h3>No messages yet</h3>Ask a TA a quick question from their page before you book.</div>`)
-  );
+  const seen = new Set(ids),
+    open = [...S.sessions.filter((s) => T(s.ta)).map((s) => [T(s.ta), s.cid]), ...myTAs()].filter(([t]) => !seen.has(t.id) && seen.add(t.id)).sort((a, b) => byStars(a[0], b[0])),
+    empty = S.classes.filter((c) => !tasFor(c).length);
+  const chatRow = (id) => {
+    const t = T(id),
+      th = S.threads[id],
+      last = th.msgs[th.msgs.length - 1];
+    return `<button class="row has-av" data-act="openChat" data-id="${id}">${av(t, 48)}<span class="rt"><b>${t.name}${th.unread ? '<span class="unread"></span>' : ''}</b><span>${last.me ? 'You: ' : ''}${esc(last.text)}</span></span>${ic('chevron-right', 'chev')}</button>`;
+  };
+  const newRow = ([t, c]) =>
+    `<button class="row has-av" data-act="message" data-id="${t.id}" data-cid="${c}">${av(t, 48)}<span class="rt"><b>${t.name}</b><span>${t.kind === 'ta' ? 'Course TA' : 'Tutor'} · ${esc(c)}</span></span><span class="rating">${t.reviews ? ic('star') + t.rating.toFixed(1) : 'New'}</span><span class="say">Message</span></button>`;
+  const waitRow = (code) => {
+    const c = course(code);
+    return `<button class="row has-sq" data-act="openClass" data-id="${code}"><span class="sq" style="background:${c.color}">${c.short}</span><span class="rt"><b>${c.code}</b><span>No tutor yet. You can message them here once one joins.</span></span>${ic('chevron-right', 'chev')}</button>`;
+  };
+  return `${phoneLogo}<header class="lt"><h1>Messages</h1></header>
+    <div class="msgcols"><section>
+    ${open.length ? `<h2 class="glabel">Suggested. <span>Highest rated for your classes.</span></h2><div class="group">${open.map(newRow).join('')}</div>` : ''}
+    ${empty.length ? `<h2 class="glabel">${open.length ? 'Your other classes.' : 'Suggested.'}</h2><div class="group">${empty.map(waitRow).join('')}</div>` : ''}
+    ${open.length || empty.length ? '' : '<h2 class="glabel">Suggested.</h2><div class="group pad muted">You have a chat with everyone in your classes.</div>'}</section>
+    ${chatsArea(ids.map(chatRow))}</div>`;
 }
+const chatsArea = (rows) => `<section class="${rows.length ? 'has' : ''}"><h2 class="glabel">Your chats.</h2>${rows.length ? `<div class="group">${rows.join('')}</div>` : '<div class="group pad muted">None yet. Message someone and your chat shows up here.</div>'}</section>`;
 function chat(id) {
   const t = T(id),
     th = S.threads[id] || { msgs: [] };
@@ -865,7 +891,7 @@ function chat(id) {
 }
 function profile() {
   const nm = S.user.name;
-  return `<header class="lt"><h1>Profile</h1></header>
+  return `${phoneLogo}<header class="lt"><h1>Profile</h1></header>
     <div class="group me"><span class="av" style="--s:56px;background:var(--accent)">${esc(nm ? initials(nm) : S.user.id[0].toUpperCase())}</span><span class="rt"><b>${esc(nm || S.user.email)}</b><span>${ic('badge-check')}${nm ? esc(S.user.email) : 'Email confirmed'}</span></span></div>
     <h2 class="glabel">Your studies.</h2><div class="group">
       <button class="row kv" data-act="editYear"><span class="rt"><b>Year</b></span><span class="v">${esc(levelName() || 'Pick one')}</span>${ic('chevron-right', 'chev')}</button>
@@ -878,7 +904,7 @@ function profile() {
         ? `<button class="row has-sq" data-act="switchMode"><span class="sq" style="background:var(--accent)">${ic('graduation-cap')}</span><span class="rt"><b>Switch to tutor view</b><span>Your requests, messages and listing</span></span>${ic('chevron-right', 'chev')}</button>`
         : S.tutor
         ? `<div class="row has-sq"><span class="sq" style="background:var(--ok)">${ic('hourglass')}</span><span class="rt"><b>Tutor application</b><span>${S.tutor.cid} · ${S.tutor.status === 'rejected' ? 'not approved' : 'in review'}</span></span></div>`
-        : `<button class="row has-sq" data-act="becomeTutor"><span class="sq" style="background:var(--accent)">${ic('graduation-cap')}</span><span class="rt"><b>Become a tutor</b><span>Got an A in a class? Get paid to help.</span></span>${ic('chevron-right', 'chev')}</button>`
+        : `<button class="row has-sq" data-act="becomeTutor"><span class="sq" style="background:var(--accent)">${ic('graduation-cap')}</span><span class="rt"><b>Become a tutor</b><span>Got an A? Get paid to help.</span></span>${ic('chevron-right', 'chev')}</button>`
     }</div>
     <div class="group" style="margin-top:28px"><button class="row danger" data-act="signout">Sign out</button></div>`;
 }
@@ -886,9 +912,11 @@ function profile() {
 /* ---------- sheets ---------- */
 let B = null,
   sheetEl = null,
-  scrimEl = null;
-function openSheet(html) {
+  scrimEl = null,
+  sheetHeld = false; // true while a sheet has to be finished (rating a session)
+function openSheet(html, held = false) {
   closeSheet(true);
+  sheetHeld = held;
   scrimEl = document.createElement('div');
   scrimEl.className = 'scrim';
   scrimEl.dataset.act = 'closeSheet';
@@ -1225,7 +1253,7 @@ const ACT = {
     setSheet(requestHTML());
   },
   closeSheet() {
-    closeSheet();
+    if (!sheetHeld) closeSheet();
   },
   cancelSession(d) {
     const i = S.sessions.findIndex((s) => s.id === d.id),
@@ -1291,7 +1319,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && e.target.id === 'last') document.getElementById('email')?.focus({ preventScroll: true });
   if (e.key === 'Enter' && e.target.id === 'email') AUTH.mode === 'reset' ? ACT.sendCode() : document.getElementById('pw')?.focus({ preventScroll: true });
   if (e.key === 'Enter' && e.target.id === 'pw') AUTH.step === 'newpw' ? ACT.savePw() : AUTH.mode === 'login' ? ACT.login() : ACT.sendCode();
-  if (e.key === 'Escape' && sheetEl) closeSheet();
+  if (e.key === 'Escape' && sheetEl) ACT.closeSheet();
   if (e.key === 'Enter' && e.target.id === 'code') ACT.verifyCode();
 });
 document.addEventListener('input', (e) => {
@@ -1532,6 +1560,7 @@ const DB = {
     const rows = b.data.filter((r) =>
       over(r) ? ['booked', 'done'].includes(r.status) : r.status !== 'cancelled' || (r.cancelled_by && r.cancelled_by !== DB.uid),
     );
+    DB.knowsRated = !rt.error; // without the list, never ask again for one they already gave
     S.rated = Object.fromEntries((rt.data || []).map((r) => [r.booking_id, r.stars]));
     S.sessions = rows.map((r) => {
       const d = new Date(r.starts_at),
@@ -1588,8 +1617,10 @@ const DB = {
   },
   async review(s, stars, body) {
     const { error } = await (await sbClient()).from('reviews').insert({ booking_id: s.id, helper_id: s.ta, stars, body: body || null });
-    if (error) {
+    if (error && error.code !== '23505') {
+      // (23505: this session already has their rating, from another tab or phone)
       delete S.rated[s.id];
+      LATER.add(s.id); // didn't save: don't lock them in, ask again next time the app opens
       changed();
       redrawTop();
       return DB.fail(error);
