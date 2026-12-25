@@ -1,5 +1,5 @@
 // Keeps TutorU working with a weak signal: serve saved files first, refresh them in the background.
-const CACHE = 'tutoru-v12';
+const CACHE = 'tutoru-v12-logo';
 const FILES = ['./', 'index.html', 'styles.css', 'app.js', 'tutor.js', 'tas.js', 'catalog.js', 'config.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/logo.svg',
   'https://cdn.jsdelivr.net/npm/lucide@1.61.0/dist/umd/lucide.min.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
