@@ -505,6 +505,16 @@ function authFromLink() {
   if (h === 'tutor') AUTH.role = 'tutor';
   history.replaceState(null, '', location.pathname + location.search);
 }
+// The website's My classes button opens app/#classes: always the Classes page, never the page that was open last.
+// Someone who both tutors and takes classes gets their student side; a tutor with no classes gets Today.
+function classesFromLink() {
+  if (location.hash !== '#classes') return;
+  history.replaceState(history.state, '', location.pathname + location.search);
+  if (!S.user) return;
+  if (tutorView() && S.classes.length) S.mode = 'student';
+  S.tab = tutorView() ? 'today' : 'classes';
+  save();
+}
 // Keeps what was typed when the screen redraws.
 function authKeep() {
   for (const k of ['first', 'last', 'email', 'pw']) {
@@ -1777,6 +1787,7 @@ async function boot() {
     save();
   }
   if (!S.user) authFromLink();
+  classesFromLink();
   start();
 }
 boot();

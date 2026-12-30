@@ -865,7 +865,7 @@ textarea.in { height: 100px; padding: 13px 16px; resize: vertical; line-height: 
     if (mode === 'classes') mode = 'signup'; // My classes: logged in goes straight there, anyone else signs up first
     if (signedIn()) {
       const s = stored();
-      if (s.user.role === 'tutor' || !needsSetup(s)) return (location.href = APP);
+      if (s.user.role === 'tutor' || !needsSetup(s)) return (location.href = mode === 'tutor' ? APP : APP + '#classes'); // My classes and Find my tutor open the Classes page
       startSetup(s);
     } else {
       Object.assign(A, { view: mode, mode, role: 'student', err: '', pw: '', showPw: false });
@@ -881,7 +881,8 @@ textarea.in { height: 100px; padding: 13px 16px; resize: vertical; line-height: 
   const topBar = () => {
     if (!signedIn()) return;
     const b = document.querySelector('.navbtns');
-    b.innerHTML = '<a class="pill red" href="app/">My classes<span class="ar">→</span></a>';
+    // #classes: always the Classes page, whatever page was open in the app last (his ask 2026-12-29)
+    b.innerHTML = '<a class="pill red" href="app/#classes">My classes<span class="ar">→</span></a>';
   };
 
   // after the code: the app reads this to know who signed in (with email on, it also finds the same account's session)
