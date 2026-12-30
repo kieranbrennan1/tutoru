@@ -39,13 +39,41 @@
   scrollbar-width: thin;
   scrollbar-color: var(--line) transparent;
 }
-/* Suggested TAs: the class is what people look for, so it's nearly as big as the name (owner, 2026-12-30) */
-.msgcols .thread .rt .for {
-  margin-top: 2px;
+/* Suggested TAs, grouped: each class is one block in its own colour, the same as its tile on Classes (owner, 2026-12-30) */
+.byclass {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  padding: 0 12px 20px;
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 20px), transparent);
+  mask-image: linear-gradient(#000 calc(100% - 20px), transparent); /* more below fades out instead of being cut */
+}
+.byclass .face {
+  padding: 14px 16px 8px;
+}
+.byclass h3 {
+  font: 600 21px / 1.15 var(--serif);
+  letter-spacing: -0.015em;
+  margin-bottom: 4px;
+}
+.byclass .thread {
+  min-height: 0;
+  padding: 7px 0;
   color: var(--text);
-  font-size: clamp(17px, 1.35vw, 24px);
-  font-weight: 500;
-  line-height: 1.25;
+}
+.byclass .thread::before {
+  display: none;
+}
+.byclass .thread .rt b {
+  font: 600 16px / 1.25 var(--sans);
+  letter-spacing: 0;
+}
+.byclass .av {
+  background: rgba(255, 255, 255, 0.8);
+}
+.byclass .nobody {
+  margin: 0;
+  padding: 2px 0 8px;
 }
 @media (max-width: 819px) {
   .screen:has(.msgcols)::after {
@@ -163,9 +191,6 @@
   .screen:has(.mine) .js-body {
     padding-top: 0;
   }
-  .screen:has(.mine) .ctiles {
-    grid-template-columns: repeat(auto-fit, minmax(168px, 1fr));
-  }
   /* a long one-word name gets smaller instead of losing its end */
   .screen:has(.mine) .ctiles .face {
     container-type: inline-size;
@@ -214,5 +239,104 @@
     height: 0;
     min-height: 100%;
     padding-right: 10px;
+  }
+}
+
+/* ---------- a class: its people on the left, the free places on the right, no ruled lines (owner, 2026-12-30) ---------- */
+.class-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 6px 20px 0;
+}
+.class-head .code {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--accent);
+}
+.class-head h1 {
+  font: 600 36px / 1.05 var(--serif);
+  letter-spacing: -0.025em;
+  margin-top: 2px;
+  text-wrap: balance;
+}
+.class-head .btn {
+  flex: none;
+}
+.classcols {
+  display: grid;
+  gap: 34px;
+  padding: 26px 20px 0;
+}
+.classcols header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+.classcols h2 {
+  font: 600 25px / 1.2 var(--serif);
+  letter-spacing: -0.015em;
+}
+.classcols .row {
+  min-height: 0;
+  padding: 11px 0;
+}
+.classcols .row::before {
+  display: none;
+}
+.classcols .more {
+  width: auto;
+  height: auto;
+  text-align: left;
+  min-height: 44px;
+  margin: -10px 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--accent);
+}
+.classcols .row + .more {
+  margin: 4px 0 0;
+}
+.classcols .none {
+  padding: 11px 0;
+  color: var(--text2);
+}
+@media (min-width: 820px) {
+  .class-head {
+    padding-top: 0;
+  }
+  .class-head h1 {
+    font-size: clamp(44px, min(4vw, 7vh), 68px);
+  }
+  .classcols {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: clamp(48px, 8vw, 170px);
+    align-items: start;
+    padding-top: clamp(28px, 6vh, 64px);
+  }
+  .classcols h2 {
+    font-size: calc(var(--big) * 1.15);
+  }
+  .classcols header {
+    margin-bottom: 10px;
+  }
+  .classcols .row {
+    padding: calc(var(--air) * 0.8) 0;
+  }
+  .classcols .more {
+    font-size: var(--small);
+  }
+  .byclass {
+    padding: 0 14px 20px 20px;
+    gap: 14px;
+  }
+  .byclass h3 {
+    font-size: var(--big);
+  }
+  .byclass .thread .rt b {
+    font-size: var(--mid);
   }
 }

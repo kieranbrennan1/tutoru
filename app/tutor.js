@@ -19,7 +19,7 @@ function timesScreen(code, di = 0) {
     return [...m.values()].sort((a, b) => a.x.at - b.x.at);
   });
   const list = byDay[di];
-  return `${nav(code, 'Free times')}<header class="lt"><h1>Free times</h1><p class="lede2">Pick a time with someone. They accept it, then you're booked.</p></header>
+  return `${nav(code, 'Open times')}<header class="lt"><h1>Open times</h1><p class="lede2">Pick a time with someone. They accept it, then you're booked.</p></header>
     <div class="days wk">${days
       .map(
         (d, i) =>
@@ -39,7 +39,7 @@ function timesScreen(code, di = 0) {
                   .join('')}</span></div>`,
             )
             .join('')}</div>`
-        : `<div class="empty">${ic('calendar-x')}<h3>No free times ${di === 0 ? 'left today' : 'on ' + DAYS[days[di].getDay()]}</h3>Try another day, or message someone to set a time.</div>`
+        : `<div class="empty">${ic('calendar-x')}<h3>No open times ${di === 0 ? 'left today' : 'on ' + DAYS[days[di].getDay()]}</h3>Try another day, or message someone to set a time.</div>`
     }`;
 }
 // "Next open Tue 3:00 PM", or just "Not taking requests" / "Full this week"
@@ -51,11 +51,6 @@ const openCount = (code) =>
   tasFor(code)
     .filter((t) => t.taking !== false)
     .reduce((n, t) => n + bookDays(t).reduce((m, d) => m + slotTimes(t, d.d).filter((x) => !isTaken(t, x.at)).length, 0), 0);
-const freeTimesRow = (code) => {
-  const n = openCount(code);
-  return `<div class="group ftimes"><button class="row" data-act="openTimes" data-id="${code}"><span class="rt"><b>Free times this week</b><span>${n ? plural(n, 'open time') + ' · pick one to ask' : 'None open right now'}</span></span>${ic('chevron-right', 'chev')}</button></div>`;
-};
-
 /* ---------- student: asking for a time (the booking sheet) ---------- */
 // the next 7 days this TA has free times on
 function bookDays(t) {
@@ -274,17 +269,13 @@ function listing() {
     <h2 class="glabel">Classes</h2><div class="group">${me.courses
       .map((k) => {
         const c = course(k);
-        return `<div class="row has-sq">${callNo(k)}<span class="rt"><b>${esc(shortName(c.code))}</b></span><span class="grade">${me.grades && me.grades[k] ? 'Got an ' + me.grades[k] : 'TA'}</span></div>`;
+        return `<div class="row has-sq">${callNo(k)}<span class="rt"><b>${esc(shortName(c.code))}</b></span></div>`;
       })
       .join(
         '',
       )}${S.tutor && S.tutor.status === 'pending' ? `<div class="row has-sq">${callNo(S.tutor.cid)}<span class="rt"><b>${esc(shortName(S.tutor.cid))}</b><span>In review</span></span></div>` : ''}
       <button class="row add" data-act="becomeTutor">${ic('plus')}<span>Add a class</span></button></div>
-    ${
-      me.kind === 'tutor'
-        ? `<h2 class="glabel">Price per hour</h2><div class="chiprow padx">${rateRow(me.rate, RATES.includes(me.rate) ? '' : String(me.rate), 'listing')}</div>`
-        : ''
-    }
+    <h2 class="glabel">Price per hour</h2><div class="chiprow padx">${rateRow(me.rate, RATES.includes(me.rate) ? '' : String(me.rate), 'listing')}</div>
     <h2 class="glabel">Free hours</h2><div class="group">${me.hours
       .map(
         (h, i) =>
@@ -297,7 +288,7 @@ function listing() {
 function accountGroup(switchLabel) {
   return `<h2 class="glabel">Account</h2><div class="group">
       <div class="row"><span class="rt"><b>${esc(S.user.email)}</b><span>${ic('badge-check')}Email confirmed</span></span></div>
-      ${S.admin ? `<button class="row kv" data-act="openApprove"><span class="rt"><b>Approve tutors</b></span>${ic('chevron-right', 'chev')}</button>` : ''}
+      ${S.admin ? `<button class="row kv" data-act="openApprove"><span class="rt"><b>Confirm TAs</b></span>${ic('chevron-right', 'chev')}</button>` : ''}
       <button class="row kv" data-act="switchMode"><span class="rt"><b>${switchLabel}</b></span>${ic('chevron-right', 'chev')}</button></div>
     ${leaveGroup()}`;
 }
@@ -307,24 +298,24 @@ function tutorStart() {
   const a = S.tutor;
   const body =
     a && a.status === 'pending'
-      ? `<div class="group pad"><b>You're in review.</b><br>${esc(a.cid)}. We check your grade, usually within 2 days. Your tutor tabs open here once you're approved.</div>`
-      : `<div class="group pad">${a && a.status === 'rejected' ? `Your ${esc(a.cid)} application wasn't approved. You can apply for another class.<br><br>` : ''}Tutor any class you got an A or A- in. Set your price and free hours, and accept the students you want.</div>
-         <div class="addclass"><button class="btn primary block" data-act="becomeTutor">Apply to tutor</button></div>`;
-  return `<header class="lt"><h1>Tutor with TutorU.</h1></header>${body}${accountGroup('Use TutorU as a student')}`;
+      ? `<div class="group pad"><b>You're in review.</b><br>${esc(a.cid)}. We confirm you TA this class, usually within 2 days. Your tutor tabs open here after that.</div>`
+      : `<div class="group pad">${a && a.status === 'rejected' ? `Your ${esc(a.cid)} application wasn't approved. You can apply for another class you TA.<br><br>` : ''}TutorU is for course TAs. Tell us the class you TA and we'll confirm it. Then set your price and free hours, and accept the students you want.</div>
+         <div class="addclass"><button class="btn primary block" data-act="becomeTutor">Add the class you TA</button></div>`;
+  return `<header class="lt"><h1>Help the class you TA.</h1></header>${body}${accountGroup('Use TutorU as a student')}`;
 }
 
 /* ---------- Kieran (admin): approve tutors ---------- */
 let APPS = null;
 function approveScreen() {
-  return `${nav(backLabel(), 'Approve tutors')}<header class="lt"><h1>Approve tutors.</h1></header>${
+  return `${nav(backLabel(), 'Confirm TAs')}<header class="lt"><h1>Confirm TAs.</h1></header>${
     APPS === null
       ? `<div class="empty">Loading…</div>`
       : APPS.length
         ? `<div class="group">${APPS.map(
             (a) =>
-              `<div class="row sess"><span class="rt"><b>${esc(a.name || pretty(a.handle))} · ${esc(a.course)}</b><span>Got an ${a.grade} · ${a.rate ? '$' + a.rate + '/hr' : 'Free'} · ${esc(a.handle)}</span>${a.bio ? `<span class="next">${esc(a.bio)}</span>` : ''}<span class="acts"><button class="btn primary sm" data-act="decideApp" data-id="${a.id}" data-s="approved">Approve</button><button class="btn secondary sm" data-act="decideApp" data-id="${a.id}" data-s="rejected">Turn down</button></span></span></div>`,
+              `<div class="row sess"><span class="rt"><b>${esc(a.name || pretty(a.handle))} · ${esc(a.course)}</b><span>TA for ${esc(a.instructor || 'an instructor they left out')} · ${a.rate ? '$' + a.rate + '/hr' : 'Free'} · ${esc(a.handle)}</span>${a.bio ? `<span class="next">${esc(a.bio)}</span>` : ''}<span class="acts"><button class="btn primary sm" data-act="decideApp" data-id="${a.id}" data-s="approved">Approve</button><button class="btn secondary sm" data-act="decideApp" data-id="${a.id}" data-s="rejected">Turn down</button></span></span></div>`,
           ).join('')}</div>`
-        : `<div class="empty">${ic('check')}<h3>All caught up</h3>No tutor applications waiting.</div>`
+        : `<div class="empty">${ic('check')}<h3>All caught up</h3>No TAs waiting.</div>`
   }`;
 }
 
@@ -332,15 +323,15 @@ function approveScreen() {
 let TP = null; // tutor application being filled in
 function applyHTML(step) {
   if (step === 'done')
-    return `<div class="grabber"></div><div class="done"><div class="tick">${ic('check')}</div><h2>Sent for review</h2><p>We check your grade, usually within 2 days. ${S.mine ? 'The class shows on your listing once it’s approved.' : 'Your tutor tabs open once you’re approved.'}</p><button class="btn primary block" data-act="closeSheet">Done</button></div>`;
-  return `<div class="grabber"></div><div class="sh-head"><span class="rt"><b>${S.mine ? 'Add a class' : 'Become a tutor'}</b><span>Tutor classes you got an A or A- in.</span></span><button class="x" data-act="closeSheet" aria-label="Close">${ic('x')}</button></div>
+    return `<div class="grabber"></div><div class="done"><div class="tick">${ic('check')}</div><h2>Sent for review</h2><p>We confirm you TA this class, usually within 2 days. ${S.mine ? 'The class shows on your listing once it’s approved.' : 'Your tutor tabs open once you’re approved.'}</p><button class="btn primary block" data-act="closeSheet">Done</button></div>`;
+  return `<div class="grabber"></div><div class="sh-head"><span class="rt"><b>${S.mine ? 'Add a class' : 'Sign up as a TA'}</b><span>Only for a class you TA. We confirm it first.</span></span><button class="x" data-act="closeSheet" aria-label="Close">${ic('x')}</button></div>
     ${S.mine || S.user.name ? '' : `<h3 class="sh-label">Your name</h3><input class="field" id="tName" maxlength="60" placeholder="First and last name" value="${esc(TP.name)}" autocomplete="name">`}
-    <h3 class="sh-label">Class</h3>${
+    <h3 class="sh-label">Class you TA</h3>${
       TP.cid
         ? `<button class="opt on picked" data-act="tClear"><span class="rt"><b>${esc(TP.cid)}</b><span>${esc(course(TP.cid).title)}</span></span>${ic('x')}</button>`
         : `<input class="field" id="tFind" data-input="tfind" placeholder="Search, like ACCTMIS 2200" autocomplete="off"><div class="js-tres"></div>`
     }
-    <h3 class="sh-label">Your grade</h3><div class="chiprow">${['A', 'A-'].map((g) => `<button class="opt ${TP.grade === g ? 'on' : ''}" data-act="tSet" data-k="grade" data-v="${g}">${g}</button>`).join('')}</div>
+    <h3 class="sh-label">Instructor you TA for</h3><input class="field" id="tProf" maxlength="60" placeholder="First and last name" value="${esc(TP.prof)}" autocomplete="off">
     <h3 class="sh-label">Price per hour</h3><div class="chiprow">${rateRow(TP.rate, TP.own, 'apply')}</div>
     <h3 class="sh-label">About you</h3><textarea class="field" id="tBio" maxlength="1000" placeholder="What you help with and how you teach it">${esc(TP.bio)}</textarea>
     <p class="err">${esc(TP.err || '')}</p>
@@ -348,8 +339,10 @@ function applyHTML(step) {
 }
 function tpKeep() {
   const n = document.getElementById('tName'),
+    p = document.getElementById('tProf'),
     b = document.getElementById('tBio');
   if (n) TP.name = n.value;
+  if (p) TP.prof = p.value;
   if (b) TP.bio = b.value;
 }
 function courseHits(q) {
@@ -667,21 +660,16 @@ const TUTOR_ACT = {
     setSheet(applyHTML());
     document.getElementById('tFind')?.focus();
   },
-  tSet(d) {
-    tpKeep();
-    TP[d.k] = d.v;
-    setSheet(applyHTML());
-  },
   async submitApply() {
     tpKeep();
-    TP.err = !S.mine && !TP.name.trim() ? 'Add your name.' : !TP.cid ? 'Pick the class you want to tutor.' : S.tutor && S.tutor.status === 'pending' && S.tutor.cid === TP.cid ? 'You already sent that class. We\'re checking it now.' : S.mine && meNow().courses.includes(TP.cid) ? 'You already tutor that class.' : +TP.own > MAX_RATE ? TOO_HIGH : '';
+    TP.err = !S.mine && !TP.name.trim() ? 'Add your name.' : !TP.cid ? 'Pick the class you TA.' : TP.prof.trim().length < 2 ? 'Add the instructor you TA for.' : S.tutor && S.tutor.status === 'pending' && S.tutor.cid === TP.cid ? 'You already sent that class. We\'re checking it now.' : S.mine && meNow().courses.includes(TP.cid) ? 'That class is already on your listing.' : +TP.own > MAX_RATE ? TOO_HIGH : '';
     if (TP.err) return setSheet(applyHTML());
     if (TP.busy) return; // a second tap never sends it twice
     const tp = TP,
       sheet = sheetEl;
     tp.busy = true;
     setSheet(applyHTML());
-    const sent = !LIVE || (await soon(DB.apply(tp.cid, tp.grade, tp.own === '' ? tp.rate : +tp.own, tp.bio.trim(), tp.name.trim())).catch((e) => DB.fail(e)));
+    const sent = !LIVE || (await soon(DB.apply(tp.cid, tp.prof.trim(), tp.own === '' ? tp.rate : +tp.own, tp.bio.trim(), tp.name.trim())).catch((e) => DB.fail(e)));
     tp.busy = false;
     if (!sent) {
       if (sheetEl === sheet) {
@@ -849,7 +837,7 @@ const TUTOR_DB = {
   },
   async loadApps() {
     const c = await sbClient();
-    const { data, error } = await c.from('tutor_applications').select('id,user_id,course,grade,rate,bio,name,created_at').eq('status', 'pending').order('created_at').limit(200);
+    const { data, error } = await c.from('tutor_applications').select('id,user_id,course,instructor,rate,bio,name,created_at').eq('status', 'pending').order('created_at').limit(200);
     if (error) return DB.fail(error);
     const ids = [...new Set(data.map((a) => a.user_id))];
     const { data: ps } = ids.length ? await c.from('profiles').select('id,email').in('id', ids) : { data: [] };

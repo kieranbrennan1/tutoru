@@ -3,8 +3,8 @@
 const TOP = self.location.pathname === '/sw.js';
 const APP = new URL(TOP ? 'app/' : './', self.location).href;
 const PAGE = /^\/(classes|messages|profile|today|listing|start)$/; // all the same page as the app's own
-const CACHE = 'tutoru-f59ecdc589';
-const FILES = ['./', 'index.html', 'styles.css', 'start.css', 'full.css', 'together.css', 'app.js', 'tutor.js', 'tas.js', 'wall.js', 'lists.js', 'catalog.js', 'config.js', 'schools.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/logo.svg', 'icons/tu.svg', 'icons/wordmark.svg', 'icons/tab.png',
+const CACHE = 'tutoru-ecfe78db26';
+const FILES = ['./', 'index.html', 'styles.css', 'start.css', 'full.css', 'together.css', 'app.js', 'tutor.js', 'tas.js', 'wall.js', 'lists.js', 'catalog.js', 'help.js', 'config.js', 'schools.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/logo.svg', 'icons/tu.svg', 'icons/wordmark.svg', 'icons/tab.png',
   'https://cdn.jsdelivr.net/npm/lucide@1.61.0/dist/umd/lucide.min.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new URL(f, APP).href).concat(TOP ? '/' : []))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

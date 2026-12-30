@@ -156,8 +156,6 @@ const dayName = (at) => {
 };
 const first = (t) => t.name.split(' ')[0];
 const price = (t) => (t.rate ? `$${t.rate}/hr` : 'Free');
-const roleLine = (t, code) =>
-  t.kind === 'ta' ? 'Course TA · Free office hours' : `Tutor · ${price(t)}${code && t.grades && t.grades[code] ? ' · Got an ' + t.grades[code] : ''}`;
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const startTime = (r) => {
@@ -307,6 +305,7 @@ function draw(el) {
   // a redraw (a new message, a refresh) never wipes what someone is typing
   const box = el.querySelector('.composer input, [data-input], [data-own]:focus'),
     kept = box && { v: box.value, on: document.activeElement === box };
+  const row = el.querySelector('.ctiles')?.scrollLeft; // and the row of classes, sideways
   el.innerHTML = el._fn(...el._args);
   // a page sits straight on the screen, and the class wall fades into it at the top (owner, 2026-12-29: no "bubbles");
   // setup and sign-up are the same without the menu, a chat stays plain
@@ -323,6 +322,7 @@ function draw(el) {
   if (inner) (el.querySelector('.fill, .tiles.areas') || {}).scrollTop = inner;
   if (side) (el.querySelector('.chatlist') || {}).scrollTop = side;
   el.querySelectorAll('.scrolls').forEach((x, i) => (x.scrollTop = lists[i] || 0));
+  if (row) (el.querySelector('.ctiles') || {}).scrollLeft = row;
   const now = kept && el.querySelector('.composer input, [data-input], [data-own]');
   if (now && (kept.v || now.dataset.own)) {
     now.value = kept.v;
@@ -343,6 +343,7 @@ function syncChrome() {
   $app.classList.toggle('down', top.scrollTop > 8); // and goes once the page is scrolled under it
   document.getElementById('topcover').classList.toggle('on', !top.classList.contains('pushed') && top.scrollTop > 8);
   drawTabs();
+  classBar();
   syncAddress();
   askRating();
 }
@@ -545,10 +546,11 @@ const offlineScreen = () => `<div class="onboard"><div class="empty">${ic('wifi-
 function classRow(code) {
   const c = course(code),
     n = LISTS.count(code);
-  return `<button class="row has-sq" data-act="openClass" data-id="${code}">${callNo(code)}<span class="rt"><b class="two">${esc(shortName(c.code))}</b><span>${n ? plural(n, 'person') : 'No one yet'}</span></span>${ic('chevron-right', 'chev')}</button>`;
+  return `<button class="row has-sq" data-act="openClass" data-id="${code}">${callNo(code)}<span class="rt"><b class="two">${esc(shortName(c.code))}</b><span>${n ? plural(n, 'person') : noOne(code)}</span></span>${ic('chevron-right', 'chev')}</button>`;
 }
-function taRow(t, code, rank) {
-  return `<button class="row has-av" data-act="openTA" data-id="${t.id}" data-cid="${code || t.courses[0]}">${rank ? `<span class="a-rank">${rank}</span>` : ''}${av(t)}<span class="rt"><b>${t.name}${t.kind === 'ta' ? ic('badge-check') : ''}</b><span>${roleLine(t, code)}</span><span class="next">${ic('clock')} ${openLine(t)}</span></span><span class="rating">${t.reviews ? ic('star') + t.rating.toFixed(1) : 'New'}</span></button>`;
+// one person: their name, their price and when they're next open (owner, 2026-12-30: "so much stuff that I have to look at")
+function taRow(t, code) {
+  return `<button class="row has-av" data-act="openTA" data-id="${t.id}" data-cid="${code || t.courses[0]}">${av(t)}<span class="rt"><b>${esc(t.name)}</b><span>${price(t)} · ${openLine(t)}</span></span><span class="rating">${t.reviews ? ic('star') + t.rating.toFixed(1) : 'New'}</span></button>`;
 }
 const searchField = (ph) =>
   `<label class="searchbar">${ic('search')}<input type="search" data-input="q" placeholder="${ph}" autocomplete="off"><button class="clear" data-act="clearQ">${ic('circle-x')}</button></label>`;
@@ -567,7 +569,7 @@ function results(q) {
   if (!cs.length && !ts.length) return `<div class="empty">${ic('search-x')}<h3>No matches</h3>Try a course code like FIN 3220 or a TA's name.</div>`;
   return (
     (cs.length ? `<h2 class="glabel">Classes</h2><div class="group">${cs.map(classRow).join('')}</div>` : '') +
-    (ts.length ? `<h2 class="glabel">TAs and tutors</h2><div class="group">${ts.map((t) => taRow(t)).join('')}</div>` : '')
+    (ts.length ? `<h2 class="glabel">Tutors</h2><div class="group">${ts.map((t) => taRow(t)).join('')}</div>` : '')
   );
 }
 const myTAs = () => {
@@ -648,6 +650,7 @@ function authError(e) {
   if (/expired|invalid|token/i.test(m)) return 'That code is wrong or has expired. Use the newest email, or send a new code.';
   if (/after \d+ seconds|rate limit|too many/i.test(m)) return 'Too many tries. Wait a minute, then send a new code.';
   if (/signups not allowed|user not found|otp_disabled/i.test(m)) return 'No TutorU account uses that email yet. Tap Sign up below.';
+  if (/database error saving new user/i.test(m)) return 'You already have a TutorU account. Log in instead.'; // the database's one-account rule
   if (/fetch|network|reach/i.test(m)) return "Couldn't reach the sign-in service. Check your connection and try again.";
   return m;
 }
@@ -663,6 +666,17 @@ const MAIL = {
     const { error } = await (await sbClient()).auth.signInWithOtp({ email, options });
     if (error) throw error;
   },
+  // One account per person: does this name.# have one already, at either of the school's addresses? Nothing = no; otherwise
+  // { email, done }. If the question can't be asked, sign-up carries on: the database itself still refuses a second account.
+  async account(email) {
+    if (!LIVE) return null;
+    try {
+      const { data, error } = await (await sbClient()).rpc('tutoru_account', { mail: email });
+      return error ? null : data;
+    } catch {
+      return null;
+    }
+  },
   async verify(email, code) {
     if (!LIVE) {
       if (code !== AUTH.testCode) throw new Error('invalid');
@@ -677,6 +691,7 @@ const MAIL = {
   },
   async login(email, password) {
     if (!LIVE) return;
+    email = (await MAIL.account(email))?.email || email; // name.1 alone: they may have signed up with their other school address
     const { error } = await (await sbClient()).auth.signInWithPassword({ email, password });
     if (error) throw error;
   },
@@ -709,7 +724,7 @@ function signin() {
     <div class="card">
       <img class="app-logo" src="icons/logo.svg" alt="TutorU">
       <h1>Every class has someone who <em>already aced it.</em></h1>
-      <p class="lede">Find a TA or tutor for any class you’re taking.</p>
+      <p class="lede">Find a TA for any class you’re taking.</p>
       <button class="btn primary block" data-act="authMode" data-m="signup">Sign up</button>
       <button class="btn secondary block" data-act="authMode" data-m="login">Log in</button>
     </div>
@@ -747,7 +762,7 @@ const roleStep = () =>
   setPage(
     setNav('changeSchool', '', 20),
     'Which are you?',
-    `<div class="tiles two">${tile('pickRole', 'student', 'I’m a student', false, 0, 0, 'Find help with a class')}${tile('pickRole', 'tutor', 'I’m a tutor', false, 1, 0, 'Help other students')}</div>`,
+    `<div class="tiles two">${tile('pickRole', 'student', 'I’m a student', false, 0, 0, 'Find help with a class')}${tile('pickRole', 'tutor', 'I’m a course TA', false, 1, 0, 'Help students in a class you TA')}</div>`,
   );
 function signupStep() {
   return setPage(
@@ -919,50 +934,66 @@ const phoneLogo = '<a class="mbrand" href="../?home" aria-label="TutorU home pag
 // one of the people who can help, small enough to sit inside their class
 const helperRow = (t, code) =>
   `<button class="who1" data-act="openTA" data-id="${t.id}" data-cid="${code}">${av(t, 30)}<span class="rt"><b>${esc(first(t))} ${esc((t.name.split(' ').slice(1).pop() || '').slice(0, 1).replace(/.$/, '$&.'))}</b><span>${t.reviews ? `<span class="st1">${ic('star')}${t.rating.toFixed(1)}</span>` : 'New'} · ${price(t)}</span></span></button>`;
-// Classes and the people for them are one thing (owner, 2026-12-29): each class shows its two best-rated TAs and tutors.
+const toneOf = (i) => TONES[(i + (i >> 1)) % 6]; // a class's colour: its tile's, by its place in their list
+// Classes and the people for them are one thing (owner, 2026-12-29): each class shows its two best-rated TAs.
 function home() {
   return `<header class="a-bar">${phoneLogo}${searchField('Search classes or TAs')}</header>
     <div class="js-body"><div class="a-title"><h1>Find your TA</h1><button data-act="editClasses">Edit classes</button></div>
-    <div class="ctiles">${S.classes
+    <div class="ctiles" style="--n:${S.classes.length}">${S.classes
       .map((code, i) => {
         const ts = tasFor(code).slice().sort(byStars),
           n = LISTS.count(code);
-        return `<div class="face ${TONES[(i + (i >> 1)) % 6]}"><button class="chead" data-act="openClass" data-id="${code}" title="${esc(TITLES[code] || code)}"><span class="k">${code}${ic('chevron-right', 'chev')}</span><b>${esc(shortName(code))}</b></button>${
-          ts.length ? `<div class="people">${ts.slice(0, 2).map((t) => helperRow(t, code)).join('')}</div>` : `<p class="nobody">${n ? plural(n, 'person') + ' can help' : 'No one yet'}</p>`
+        return `<div class="face ${toneOf(i)}"><button class="chead" data-act="openClass" data-id="${code}" title="${esc(TITLES[code] || code)}"><span class="k">${code}${ic('chevron-right', 'chev')}</span><b>${esc(shortName(code))}</b></button>${
+          ts.length ? `<div class="people">${ts.slice(0, 2).map((t) => helperRow(t, code)).join('')}</div>` : `<p class="nobody">${n ? plural(n, 'person') + ' can help' : noOne(code)}</p>`
         }${n > 2 && ts.length ? `<button class="all" data-act="openClass" data-id="${code}">See all ${n}</button>` : ''}</div>`;
       })
-      .join('')}</div>
+      .join('')}</div><div class="cbar" aria-hidden="true"><i></i></div>
     <section class="mine"><div class="a-title"><h2>Upcoming sessions</h2></div>${sessionsPart()}</section></div>
     <div class="js-results"></div>`;
 }
-function classScreen(code, f = 'all', back = 'Classes') {
+// a class with no TA or tutor yet still has somewhere to go, when there's a help room for it (help.js)
+const noOne = (code) => (helpFor(code).length > 1 ? 'No tutor yet, free help inside' : 'No one yet');
+// Free places to get help without a tutor (owner, 2026-12-30): what and where, and on which days. A tap shows the exact times.
+function freeHelp(code) {
+  return helpFor(code)
+    .map((h, i) => {
+      const words = `<span class="rt"><b>${esc(h.name)}</b><span>${esc(h.where)}${h.how === 'Carmen' ? '' : [helpDays(h)].filter(Boolean).map((d) => ' · ' + d).join('')}</span></span>`;
+      return h.how === 'Carmen' ? `<a class="row" href="${esc(h.url)}" target="_blank" rel="noopener">${words}</a>` : `<button class="row" data-act="openPlace" data-id="${code}" data-i="${i}">${words}</button>`;
+    })
+    .join('');
+}
+function placeHTML(h) {
+  const old = h.term && h.term !== termNow(),
+    line = (k, v) => `<div><dt>${k}</dt><dd>${v}</dd></div>`;
+  return `<div class="grabber"></div><div class="sh-head"><span class="rt"><b>${esc(h.name)}</b><span>Free · ${esc(h.how)}</span></span><button class="x" data-act="closeSheet" aria-label="Close">${ic('x')}</button></div>
+    <dl class="sx-facts">${line('Where', esc(h.where))}${line('When', esc(h.when).replace(/–/g, '\u2060–\u2060'))}</dl>
+    ${old ? `<p class="hint">These are the ${h.term} times. Its page has any newer ones.</p>` : ''}
+    <a class="btn primary block" href="${esc(h.url)}" target="_blank" rel="noopener">Open its page</a>`;
+}
+const FEW = 4; // a class shows this many people, then See all
+// A class: the people on the left, the free places on the right (owner, 2026-12-30: "be less like lines, and make some of them
+// be on the left side and then some be on the right side"). On a phone the free places come under the people.
+function classScreen(code, whole = false, back = 'Classes') {
   const c = course(code),
     all = tasFor(code),
     here = LISTS.loaded(code),
-    list = all.filter((t) => f === 'all' || t.kind === f),
-    free = all.filter((t) => t.kind === 'ta').length;
-  return `${nav(back, c.code)}<header class="class-head"><p class="code">${c.code}</p><h1>${esc(shortName(code))}</h1>${shortName(code) === c.title ? '' : `<p class="full">${esc(c.title)}</p>`}<p class="sub">${all.length ? `${plural(all.length, 'person')} can help${free ? ` · ${free} with free office hours` : ''}` : here ? 'No TAs or tutors yet' : 'Finding who can help…'}</p></header>${all.length ? freeTimesRow(code) : ''}
-    ${all.length ? `<div class="seg">${[
-      ['all', 'All'],
-      ['ta', 'Course TAs'],
-      ['tutor', 'Tutors'],
-    ]
-      .map(([k, l]) => `<button class="${f === k ? 'on' : ''}" data-act="seg" data-f="${k}">${l}</button>`)
-      .join('')}</div>
-    <div class="group">${list.map((t) => taRow(t, code)).join('') || '<div class="empty">None yet for this class.</div>'}</div>
-    <p class="foot">TA office hours are free. Tutors got an A or A- in this class and set their own price.</p>` : here ? `<div class="empty">${ic('users')}<h3>No one here yet</h3>TAs and tutors show up here as soon as they join.</div>` : LISTS.failed[code] ? `<div class="empty">${ic('wifi-off')}<h3>Couldn't load this class</h3>Check your internet, then open it again.</div>` : ''}
-    ${S.classes.includes(code) ? '' : `<div class="addclass"><button class="btn secondary block" data-act="addClass" data-id="${code}">${ic('plus')}Add to my classes</button></div>`}`;
+    few = all.length > FEW + 1 && !whole;
+  const none = !here && LISTS.failed[code] ? "Couldn't load this class. Check your internet, then open it again." : here ? 'Nobody yet. They show up here as soon as they join.' : 'Finding who can help…';
+  return `${nav(back, c.code)}<header class="class-head"><div><p class="code">${c.code}</p><h1 title="${esc(c.title)}">${esc(shortName(code))}</h1></div>${S.classes.includes(code) ? '' : `<button class="btn secondary sm" data-act="addClass" data-id="${code}">Add to my classes</button>`}</header>
+    <div class="classcols"><section class="helpers"><header><h2>Tutors</h2>${openCount(code) ? `<button class="more" data-act="openTimes" data-id="${code}">See open times</button>` : ''}</header>
+      ${all.length ? (few ? all.slice(0, FEW) : all).map((t) => taRow(t, code)).join('') : `<p class="none">${none}</p>`}${few ? `<button class="more" data-act="allHelpers">See all ${all.length}</button>` : ''}</section>
+    <section class="freehelp"><header><h2>Free help</h2></header>${freeHelp(code)}</section></div>`;
 }
 function taScreen(id, code, back) {
   const t = T(id),
     rv = DB_HELPERS || !SAMPLES ? REVIEWS[id] || [] : [0, 1].map((i) => REVIEW_POOL[(hashStr(id) + i * 2) % REVIEW_POOL.length]).map(([body, who]) => ({ stars: 5, body, when: `${who} · ${code}` })); // only the demo has sample reviews
   return `${nav(back, t.name)}<div class="ta-head">${av(t, 92)}<h1>${t.name}</h1>
-    <span class="badge ${t.kind}">${t.kind === 'ta' ? ic('badge-check') + 'Course TA' : ic('graduation-cap') + 'Tutor'}</span><p class="sub">${esc(t.year)}</p></div>
+    <span class="badge ta">${ic('badge-check')}Confirmed course TA</span><p class="sub">${esc(t.year)}</p></div>
     <div class="stats"><div><b>${t.reviews ? t.rating.toFixed(1) : 'New'}</b><span>${t.reviews ? plural(t.reviews, 'review') : 'no reviews yet'}</span></div><div><b>${t.sessions}</b><span>sessions</span></div><div><b>${price(t).replace('/hr', '')}</b><span>${t.rate ? 'per hour' : 'office hours'}</span></div></div>
     <h2 class="glabel">Helps with</h2><div class="group">${t.courses
       .map((k) => {
         const c = course(k);
-        return `<button class="row has-sq" data-act="openClass" data-id="${k}">${callNo(k)}<span class="rt"><b class="two">${esc(shortName(c.code))}</b></span><span class="grade">${t.grades && t.grades[k] ? 'Got an ' + t.grades[k] : 'TA'}</span>${ic('chevron-right', 'chev')}</button>`;
+        return `<button class="row has-sq" data-act="openClass" data-id="${k}">${callNo(k)}<span class="rt"><b class="two">${esc(shortName(c.code))}</b></span>${ic('chevron-right', 'chev')}</button>`;
       })
       .join('')}</div>
     ${t.bio ? `<h2 class="glabel">About</h2><div class="group pad">${esc(t.bio)}</div>` : ''}
@@ -971,24 +1002,24 @@ function taScreen(id, code, back) {
     <div class="actionbar"><button class="btn secondary" data-act="message" data-id="${id}" data-cid="${code}">${ic('message-circle')}Message</button>${t.taking === false ? `<button class="btn primary" disabled>Not taking requests</button>` : `<button class="btn primary" data-act="book" data-id="${id}" data-cid="${code}">Ask for a time</button>`}</div>`;
 }
 // One screen that stays put; only the two lists scroll, each inside its own space (owner, 2026-12-29).
-// Two areas: people suggested (the TAs and tutors in their classes and anyone they've booked, highest stars first), and the chats they've started.
+// Two areas: people suggested, and the chats they've started. The suggested ones are grouped by class, in the same order and colour
+// as on Classes, highest stars first (owner, 2026-12-30: "group them by class"). Someone who helps with two classes is in both.
 function inbox() {
-  const ids = chatIds();
-  const seen = new Set(ids),
-    open = [...S.sessions.filter((s) => T(s.ta)).map((s) => [T(s.ta), s.cid]), ...myTAs()].filter(([t]) => !seen.has(t.id) && seen.add(t.id)).sort((a, b) => byStars(a[0], b[0])),
-    empty = S.classes.filter((c) => !tasFor(c).length && LISTS.loaded(c));
-  const newRow = ([t, c]) =>
-    `<button class="row thread" data-act="message" data-id="${t.id}" data-cid="${c}">${av(t, 48)}<span class="rt"><b>${esc(t.name)}</b><span class="for">${esc(shortName(c))}</span></span><span class="rating">${t.reviews ? ic('star') + t.rating.toFixed(1) : 'New'}</span><span class="say">Message</span></button>`;
-  const waitRow = (code) => {
-    const c = course(code);
-    return `<button class="row has-sq" data-act="openClass" data-id="${code}">${callNo(code)}<span class="rt"><b>${esc(shortName(c.code))}</b><span>No tutor yet. You can message them here once one joins.</span></span>${ic('chevron-right', 'chev')}</button>`;
+  const ids = chatIds(),
+    classes = [...new Set([...S.classes, ...S.sessions.map((s) => s.cid)])];
+  const group = (code, i) => {
+    const booked = S.sessions.filter((s) => s.cid === code).map((s) => T(s.ta)),
+      all = [...new Set([...(S.classes.includes(code) ? tasFor(code) : []), ...booked])].filter(Boolean),
+      open = all.filter((t) => !ids.includes(t.id)).sort(byStars);
+    if (!open.length && (all.length || !LISTS.loaded(code) || !S.classes.includes(code))) return ''; // everyone is already in Your chats
+    return `<section class="face ${toneOf(i)}"><h3>${esc(shortName(code))}</h3>${
+      open.map((t) => `<button class="row thread" data-act="message" data-id="${t.id}" data-cid="${code}">${av(t, 40)}<span class="rt"><b>${esc(t.name)}</b></span><span class="rating">${t.reviews ? ic('star') + t.rating.toFixed(1) : 'New'}</span><span class="say">Message</span></button>`).join('') || '<p class="nobody">No tutor yet</p>'
+    }</section>`;
   };
+  const groups = classes.map(group).join('');
   return `${phoneLogo}<header class="lt"><h1>Messages</h1></header>
     <div class="msgcols"><section>
-    <h2 class="glabel">Suggested TAs${open.length ? ' <span>Highest rated for your classes</span>' : ''}</h2><div class="scrolls">
-    ${open.length ? `<div class="group">${open.map(newRow).join('')}</div>` : ''}
-    ${empty.length ? `${open.length ? '<h2 class="glabel">Your other classes</h2>' : ''}<div class="group">${empty.map(waitRow).join('')}</div>` : ''}
-    ${open.length || empty.length ? '' : '<div class="group pad muted">You have a chat with everyone in your classes.</div>'}</div></section>
+    <h2 class="glabel">Suggested TAs</h2><div class="scrolls byclass">${groups || '<div class="group pad muted">You have a chat with everyone in your classes.</div>'}</div></section>
     ${chatsArea(ids.map((id) => chatRow(id)))}</div>`;
 }
 const chatIds = () =>
@@ -1024,7 +1055,7 @@ function chat(id) {
   return chatPage(
     chatIds().map((k) => chatRow(k, k === id)).join(''),
     t,
-    `${t.kind === 'ta' ? 'Course TA' : 'Tutor'}${th.cid ? ', ' + course(th.cid).title : ''}`,
+    `Tutor${th.cid ? ', ' + course(th.cid).title : ''}`,
     th.msgs,
     `<form class="composer" data-form="send" data-id="${id}"><input placeholder="Message ${esc(first(t))}" maxlength="2000" autocomplete="off"><button aria-label="Send">${ic('arrow-up')}</button></form>`,
   );
@@ -1042,11 +1073,11 @@ function profile() {
       ${
         S.mine || S.user.role === 'tutor'
           ? `<div class="offer"><span><b>You're a tutor</b>Your requests, messages and listing.</span><button class="btn secondary sm" data-act="switchMode">Switch to tutor view</button></div>`
-          : S.tutor
-          ? `<div class="offer"><span><b>Tutor application</b>${esc(shortName(S.tutor.cid))}, ${S.tutor.status === 'rejected' ? 'not approved' : 'in review'}.</span></div>`
-          : `<div class="offer"><span><b>Become a tutor</b>Got an A? Get paid to help.</span><button class="btn secondary sm" data-act="becomeTutor">Apply</button></div>`
+          : S.tutor?.status === 'pending'
+          ? `<div class="offer"><span><b>TA sign-up</b>${esc(shortName(S.tutor.cid))}, in review.</span></div>`
+          : `<div class="offer"><span><b>Are you a course TA?</b>${S.tutor?.status === 'rejected' ? `Your ${esc(shortName(S.tutor.cid))} sign-up wasn't approved. You can add a class you TA.` : 'Help the students in your class here.'}</span><button class="btn secondary sm" data-act="becomeTutor">Apply</button></div>`
       }
-      ${S.admin ? `<div class="offer"><span><b>Approve tutors</b>Read the applications and decide.</span><button class="btn secondary sm" data-act="openApprove">Open</button></div>` : ''}
+      ${S.admin ? `<div class="offer"><span><b>Confirm TAs</b>Check who TAs what, then approve.</span><button class="btn secondary sm" data-act="openApprove">Open</button></div>` : ''}
     </section><section class="pf-study">
       <h2 class="glabel">Studies</h2><div class="group">${spec('Year', isGrad() ? 'Grad student' : yearName() || 'Pick one', 'editYear')}${spec(isGrad() ? 'Program' : 'Major', S.major || 'Pick one', 'editMajor')}${spec('Minor', S.minor || 'None', 'editMinor')}</div>
       <h2 class="glabel withlink">Classes this semester<button class="hlink" data-act="editClasses">Change</button></h2><div class="group">${S.classes
@@ -1200,6 +1231,15 @@ const ACT = {
     Object.assign(AUTH, { email: ok.email, id: ok.id, busy: true, err: '' });
     redrawTop();
     try {
+      if (AUTH.mode === 'signup') {
+        const had = await soon(MAIL.account(AUTH.email));
+        if (had?.done) {
+          // nobody signs up twice: no code is sent, and Log in opens with their email already in
+          Object.assign(AUTH, { mode: 'login', step: 'email', email: had.email, busy: false, err: 'You already have a TutorU account. Log in here.' });
+          return setRoot(signin);
+        }
+        if (had?.email) AUTH.email = had.email; // a sign-up they never finished carries on at the address it started with
+      }
       await soon(MAIL.send(AUTH.email, AUTH.role));
       Object.assign(AUTH, { step: 'code', sentAt: Date.now(), busy: false });
     } catch (e) {
@@ -1420,17 +1460,17 @@ const ACT = {
     pop();
   },
   openClass(d) {
-    push(classScreen, d.id, 'all', titleOf(cur()));
+    push(classScreen, d.id, false, titleOf(cur()));
   },
   openTA(d) {
     push(taScreen, d.id, d.cid, titleOf(cur()));
     if (LIVE) DB.loadReviews(d.id);
   },
-  seg(d) {
-    const el = cur();
-    el._args[1] = d.f;
-    draw(el);
+  allHelpers() {
+    cur()._args[1] = true;
+    draw(cur());
   },
+  openPlace: (d) => openSheet(placeHTML(helpFor(d.id)[d.i])),
   addClass(d) {
     if (!S.classes.includes(d.id)) S.classes.push(d.id);
     changed();
@@ -1509,7 +1549,7 @@ const ACT = {
     DB.older(S.threads, d.id, d.id, DB.uid);
   },
   becomeTutor() {
-    TP = { name: S.user.name || '', cid: '', grade: 'A', rate: 20, own: '', bio: '', err: '', busy: false };
+    TP = { name: S.user.name || '', cid: '', prof: '', rate: 0, own: '', bio: '', err: '', busy: false };
     openSheet(applyHTML());
   },
   async retry() {
@@ -1717,7 +1757,7 @@ document.addEventListener('submit', (e) => {
       me: false,
       at: Date.now(),
       text:
-        t.kind === 'ta'
+        t.hours[0][2] !== 'Zoom'
           ? `Good question! Come by office hours ${t.hours[0][0]} (${t.hours[0][2]}) and we'll go through it, or book a slot so I save time for you.`
           : `Happy to help with that. Book a time on my page and bring the problem. We'll work through it together.`,
     });
@@ -1740,6 +1780,38 @@ document.addEventListener(
   },
   true,
 );
+
+/* ---------- the row of classes: a scroll bar that is always there (a Mac and an iPhone hide their own), to drag or tap ---------- */
+function classBar() {
+  const row = cur()?.querySelector('.ctiles'),
+    bar = row && cur().querySelector('.cbar');
+  if (!bar) return;
+  const more = row.scrollWidth - row.clientWidth;
+  bar.classList.toggle('on', more > 1);
+  if (more <= 1) return;
+  const w = Math.max(44, (bar.clientWidth * row.clientWidth) / row.scrollWidth);
+  bar.firstElementChild.style.cssText = `width:${w}px;transform:translateX(${(Math.min(1, Math.max(0, row.scrollLeft / more)) * (bar.clientWidth - w)).toFixed(1)}px)`;
+}
+document.addEventListener('scroll', (e) => e.target.classList?.contains('ctiles') && classBar(), true);
+window.addEventListener('resize', classBar);
+$app.addEventListener('pointerdown', (e) => {
+  const bar = e.target.closest('.cbar.on');
+  if (!bar) return;
+  e.preventDefault();
+  const row = cur().querySelector('.ctiles'),
+    thumb = bar.firstElementChild,
+    box = thumb.getBoundingClientRect(),
+    grab = e.clientX >= box.left && e.clientX <= box.right ? e.clientX - box.left : box.width / 2; // a tap beside it brings it there
+  const go = (x) => (row.scrollLeft = ((x - grab - bar.getBoundingClientRect().left) / (bar.clientWidth - box.width)) * (row.scrollWidth - row.clientWidth));
+  bar.setPointerCapture(e.pointerId);
+  bar.classList.add('held');
+  go(e.clientX);
+  bar.onpointermove = (m) => go(m.clientX);
+  bar.onpointerup = bar.onpointercancel = () => {
+    bar.onpointermove = bar.onpointerup = bar.onpointercancel = null;
+    bar.classList.remove('held');
+  };
+});
 
 /* ---------- swipe from the left edge to go back (follows the finger, carries momentum) ---------- */
 let drag = null;
@@ -2044,8 +2116,8 @@ const DB = {
       .neq('sender_id', DB.uid)
       .is('read_at', null);
   },
-  async apply(course, grade, rate, bio, name) {
-    const { error } = await (await sbClient()).from('tutor_applications').insert({ course, grade: grade === 'A-' ? 'A-' : 'A', rate, bio: bio || null, name: name.slice(0, 60) || null });
+  async apply(course, instructor, rate, bio, name) {
+    const { error } = await (await sbClient()).from('tutor_applications').insert({ course, instructor: instructor.slice(0, 60), rate, bio: bio || null, name: name.slice(0, 60) || null });
     if (error) DB.fail(error);
     return !error;
   },

@@ -1,7 +1,7 @@
 {
   "name": "TutorU",
   "short_name": "TutorU",
-  "description": "Find a TA or tutor for any class.",
+  "description": "Find a TA for any class.",
   "start_url": "./",
   "scope": "../",
   "display": "standalone",

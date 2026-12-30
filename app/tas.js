@@ -1,6 +1,5 @@
-// TAs and tutors for TutorU. All sample data: every person here is made up.
-// kind 'ta'    = official course TA (free office hours, checked with the department)
-// kind 'tutor' = student who got an A or A- in the class (sets their own price)
+// Course TAs for TutorU. All sample data: every person here is made up. Everyone on TutorU is a confirmed course TA
+// (owner, 2026-12-30: no more tutors who only took the class); each sets their own price, or none.
 
 // Titles for courses the app always knows, in case the catalog leaves one out.
 const BASE_COURSES = {
@@ -22,7 +21,6 @@ const HAND_TAS = [
   {
     id: 't1',
     name: 'Maya Patel',
-    kind: 'ta',
     year: '2nd-year PhD, Finance',
     courses: ['BUSFIN 3220'],
     rate: 0,
@@ -39,15 +37,13 @@ const HAND_TAS = [
   {
     id: 't2',
     name: 'Jordan Ellis',
-    kind: 'tutor',
     year: 'Senior, Finance',
     courses: ['BUSFIN 3220', 'ACCTMIS 2200'],
-    grades: { 'BUSFIN 3220': 'A', 'ACCTMIS 2200': 'A' },
     rate: 20,
     rating: 4.8,
     reviews: 27,
     sessions: 96,
-    bio: 'Took 3220 and got an A. I make practice exams that look like the real ones and go through them with you.',
+    bio: 'I TA 3220 and Accounting I. I make practice exams that look like the real ones and go through them with you.',
     hours: [
       ['Mon', '6:00 – 9:00 PM', 'Thompson Library'],
       ['Wed', '6:00 – 9:00 PM', 'Zoom'],
@@ -57,10 +53,8 @@ const HAND_TAS = [
   {
     id: 't3',
     name: 'Sofia Ramirez',
-    kind: 'tutor',
     year: 'Junior, Accounting',
     courses: ['ACCTMIS 2200', 'BUSFIN 3220'],
-    grades: { 'ACCTMIS 2200': 'A', 'BUSFIN 3220': 'A-' },
     rate: 15,
     rating: 5.0,
     reviews: 19,
@@ -75,7 +69,6 @@ const HAND_TAS = [
   {
     id: 't4',
     name: 'Daniel Okafor',
-    kind: 'ta',
     year: 'Grad TA, Accounting & MIS',
     courses: ['ACCTMIS 2200'],
     rate: 0,
@@ -92,7 +85,6 @@ const HAND_TAS = [
   {
     id: 't5',
     name: 'Emma Lindqvist',
-    kind: 'ta',
     year: 'Grad TA, Operations',
     courses: ['BUSOBA 2320'],
     rate: 0,
@@ -109,10 +101,8 @@ const HAND_TAS = [
   {
     id: 't6',
     name: 'Marcus Hill',
-    kind: 'tutor',
     year: 'Senior, Business Analytics',
     courses: ['BUSOBA 2320', 'STAT 1450.01'],
-    grades: { 'BUSOBA 2320': 'A', 'STAT 1450.01': 'A' },
     rate: 18,
     rating: 4.9,
     reviews: 30,
@@ -127,7 +117,6 @@ const HAND_TAS = [
   {
     id: 't7',
     name: 'Priya Nair',
-    kind: 'ta',
     year: '4th-year PhD, Economics',
     courses: ['ECON 4001.01'],
     rate: 0,
@@ -144,15 +133,13 @@ const HAND_TAS = [
   {
     id: 't8',
     name: 'Ben Carter',
-    kind: 'tutor',
     year: 'Senior, Economics',
     courses: ['ECON 4001.01', 'ECON 2002.01'],
-    grades: { 'ECON 4001.01': 'A', 'ECON 2002.01': 'A' },
     rate: 20,
     rating: 4.9,
     reviews: 24,
     sessions: 71,
-    bio: 'Got an A in 4001 and 2002. I draw everything out: indifference curves, budget lines, AD/AS. Great before midterms.',
+    bio: 'TA for 4001 and 2002. I draw everything out: indifference curves, budget lines, AD/AS. Great before midterms.',
     hours: [
       ['Wed', '4:00 – 7:00 PM', 'Thompson Library'],
       ['Sat', '12:00 – 3:00 PM', 'Zoom'],
@@ -162,7 +149,6 @@ const HAND_TAS = [
   {
     id: 't9',
     name: 'Hannah Kim',
-    kind: 'ta',
     year: 'Grad TA, Economics',
     courses: ['ECON 2002.01'],
     rate: 0,
@@ -179,10 +165,8 @@ const HAND_TAS = [
   {
     id: 't10',
     name: 'Olivia Brooks',
-    kind: 'tutor',
     year: 'Junior, Marketing',
     courses: ['BUSML 3250'],
-    grades: { 'BUSML 3250': 'A' },
     rate: 12,
     rating: 4.8,
     reviews: 14,
@@ -197,7 +181,6 @@ const HAND_TAS = [
   {
     id: 't11',
     name: 'Kevin Tran',
-    kind: 'ta',
     year: 'Grad TA, Mathematics',
     courses: ['MATH 1151'],
     rate: 0,
@@ -214,15 +197,13 @@ const HAND_TAS = [
   {
     id: 't12',
     name: 'Aisha Mohammed',
-    kind: 'tutor',
     year: 'Sophomore, Engineering',
     courses: ['MATH 1151', 'PHYSICS 1250'],
-    grades: { 'MATH 1151': 'A', 'PHYSICS 1250': 'A' },
     rate: 18,
     rating: 5.0,
     reviews: 21,
     sessions: 59,
-    bio: 'Engineering student who loves calc and physics. I explain the why, then we do lots of practice problems together.',
+    bio: 'Calc and physics TA. I explain the why, then we do lots of practice problems together.',
     hours: [
       ['Tue', '6:00 – 9:00 PM', 'Hitchcock Hall'],
       ['Sun', '2:00 – 6:00 PM', 'Zoom'],
@@ -232,7 +213,6 @@ const HAND_TAS = [
   {
     id: 't13',
     name: 'Lucas Romero',
-    kind: 'ta',
     year: 'Grad TA, Chemistry',
     courses: ['CHEM 1210'],
     rate: 0,
@@ -249,15 +229,13 @@ const HAND_TAS = [
   {
     id: 't14',
     name: 'Grace Liu',
-    kind: 'tutor',
     year: 'Junior, Biochemistry',
     courses: ['CHEM 1210'],
-    grades: { 'CHEM 1210': 'A' },
     rate: 20,
     rating: 4.9,
     reviews: 17,
     sessions: 52,
-    bio: 'Pre-med junior. I tutor gen chem the way I wish someone had explained it to me freshman year.',
+    bio: 'I TA gen chem and teach it the way I wish someone had explained it to me freshman year.',
     hours: [
       ['Wed', '7:00 – 9:00 PM', '18th Avenue Library'],
       ['Sat', '10:00 AM – 1:00 PM', 'Zoom'],
@@ -267,7 +245,6 @@ const HAND_TAS = [
   {
     id: 't15',
     name: 'Ethan Walsh',
-    kind: 'ta',
     year: 'Grad TA, Computer Science',
     courses: ['CSE 2221'],
     rate: 0,
@@ -284,10 +261,8 @@ const HAND_TAS = [
   {
     id: 't16',
     name: 'Noah Fischer',
-    kind: 'tutor',
     year: 'Senior, Computer Science',
     courses: ['CSE 2221'],
-    grades: { 'CSE 2221': 'A' },
     rate: 25,
     rating: 4.9,
     reviews: 20,
@@ -302,7 +277,6 @@ const HAND_TAS = [
   {
     id: 't17',
     name: 'Chloe Adams',
-    kind: 'ta',
     year: 'Grad TA, Psychology',
     courses: ['PSYCH 1100'],
     rate: 0,
@@ -316,15 +290,13 @@ const HAND_TAS = [
   {
     id: 't18',
     name: 'Ryan Bennett',
-    kind: 'tutor',
     year: 'Junior, Statistics',
     courses: ['STAT 1450.01', 'BUSOBA 2320'],
-    grades: { 'STAT 1450.01': 'A', 'BUSOBA 2320': 'A-' },
     rate: 15,
     rating: 4.7,
     reviews: 12,
     sessions: 34,
-    bio: 'Stats major. I can help with R, StatCrunch and anything on the formula sheet.',
+    bio: 'Stats TA. I can help with R, StatCrunch and anything on the formula sheet.',
     hours: [
       ['Mon', '7:00 – 9:00 PM', 'Thompson Library'],
       ['Thu', '3:00 – 5:00 PM', 'Zoom'],
@@ -334,7 +306,6 @@ const HAND_TAS = [
   {
     id: 't19',
     name: 'Isabella Cruz',
-    kind: 'ta',
     year: 'Grad TA, Physics',
     courses: ['PHYSICS 1250'],
     rate: 0,
@@ -465,12 +436,6 @@ const TA_BIOS = [
   'I lead recitations for {code}. Office hours are the best place to ask the questions you did not want to ask in lecture.',
   'TA for {title}. I focus on the topics people get stuck on most and how they show up on exams.',
 ];
-const TUTOR_BIOS = [
-  'Got an {grade} in {code}. I bring practice problems that look like the exams and go through them with you.',
-  'I took {title} last year and kept every note. We go at your pace and focus on what is on your next exam.',
-  'Got an {grade} in {code} and have tutored it for two terms. I explain the why first, then we practise.',
-];
-
 const hashStr = (s) => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
 const pick = (arr, n) => arr[n % arr.length];
 const GEN_CACHE = {};
@@ -481,35 +446,32 @@ function generatedTAs(code, title) {
     bld = BUILDINGS[dept] || 'Thompson Library';
   const room = 100 + (h % 380);
   const out = [];
-  const count = 2 + (h % 3); // one course TA plus 1–3 tutors
+  const count = 2 + (h % 3); // the first keeps free office hours, the others set a price
   for (let i = 0; i < count; i++) {
     const hh = hashStr(code + i),
-      kind = i === 0 ? 'ta' : 'tutor';
+      free = i === 0;
     const name = pick(FIRST, hashStr('f' + code + i)) + ' ' + pick(LAST, hashStr('l' + i + code));
     const days = pick(SLOTS, hh >>> 3),
       time = pick(TIMES, hh >>> 7);
-    const grade = hh % 4 ? 'A' : 'A-';
-    const fill = (s) => s.replace('{code}', code).replace('{title}', title).replace('{grade}', grade);
+    const fill = (s) => s.replace('{code}', code).replace('{title}', title);
     out.push({
       id: 'g-' + code.replace(/\W/g, '') + '-' + i,
       name,
-      kind,
-      year: kind === 'ta' ? `Grad TA, ${title.split(':')[0]}` : `${pick(YEARS, hh >>> 2)}`,
+      year: free ? 'Grad TA' : `${pick(YEARS, hh >>> 2)}`,
       courses: [code],
-      grades: kind === 'tutor' ? { [code]: grade } : undefined,
-      rate: kind === 'ta' ? 0 : pick([12, 15, 15, 18, 20, 20, 25], hh >>> 4),
+      rate: free ? 0 : pick([12, 15, 15, 18, 20, 20, 25], hh >>> 4),
       rating: Math.round((4.5 + (hh % 6) / 10) * 10) / 10,
       reviews: 6 + (hh % 38),
       sessions: 20 + (hh % 160),
-      bio: fill(pick(kind === 'ta' ? TA_BIOS : TUTOR_BIOS, hh >>> 6)),
+      bio: fill(pick(TA_BIOS, hh >>> 6)),
       hours:
-        kind === 'ta'
+        free
           ? days.map((d) => [d, time, `${bld} ${room}`])
           : [
               [days[0], time, pick(['Thompson Library', '18th Avenue Library', 'Science and Engineering Library'], hh)],
               [days[1], time, 'Zoom'],
             ],
-      formats: kind === 'ta' ? ['In person'] : ['In person', 'Zoom'],
+      formats: free ? ['In person'] : ['In person', 'Zoom'],
     });
   }
   return (GEN_CACHE[code] = out);

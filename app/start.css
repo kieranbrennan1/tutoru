@@ -65,15 +65,6 @@
   -webkit-backdrop-filter: none;
 }
 
-.class-head .full {
-  margin: 8px auto 0;
-  max-width: 340px;
-  font-size: 15px;
-  line-height: 1.35;
-  color: var(--text2);
-  text-wrap: balance;
-}
-
 /* a class name is never more than two lines */
 .rt b.two {
   display: -webkit-box;
@@ -517,10 +508,58 @@
   font-size: 15px;
   font-weight: 600;
 }
+/* one row of classes, two across on a phone and three on a computer; the rest are a swipe or the bar under it away
+   (owner, 2026-12-30: "a little scroll bar ... so that you're able to see all of your classes") */
 .ctiles {
+  --gap: 8px;
+  --across: min(var(--n), 2);
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  grid-auto-flow: column;
+  grid-auto-columns: calc((100% - (var(--across) - 1) * var(--gap)) / var(--across));
+  gap: var(--gap);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+.ctiles::-webkit-scrollbar {
+  display: none;
+}
+.ctiles .face {
+  scroll-snap-align: start;
+}
+.cbar {
+  display: none;
+  position: relative;
+  height: 22px;
+  touch-action: none;
+  cursor: pointer;
+}
+.cbar.on {
+  display: block;
+}
+.cbar::before,
+.cbar i {
+  content: "";
+  position: absolute;
+  top: 9px;
+  left: 0;
+  height: 5px;
+  border-radius: 3px;
+}
+.cbar::before {
+  right: 0;
+  background: var(--surface2);
+}
+.cbar i {
+  background: #aaa192;
+}
+.cbar:hover i,
+.cbar.held i {
+  background: var(--text2);
+}
+.ctiles:has(+ .cbar.held) {
+  scroll-snap-type: none;
 }
 .ctiles .face {
   display: flex;
@@ -638,19 +677,6 @@
   .pf-study .glabel:last-of-type + .group {
     display: none;
   }
-  /* the five best-rated; everyone else is under their class */
-  .thread[data-act="message"]:nth-child(n + 6) {
-    display: none;
-  }
-  /* an odd class out takes the whole row, its two people side by side */
-  .ctiles .face:last-child:nth-child(odd) {
-    grid-column: span 2;
-  }
-  .ctiles .face:last-child:nth-child(odd) .people {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
-  }
 }
 /* a short phone: smaller tiles before any scrolling */
 @media (max-height: 700px) {
@@ -741,8 +767,8 @@
     font-size: 38px;
   }
   .ctiles {
-    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-    gap: 14px;
+    --gap: 14px;
+    --across: min(var(--n), 3);
   }
   .ctiles .face {
     padding: 18px 16px 12px 18px;
@@ -961,6 +987,7 @@
 }
 .sx-facts dd {
   text-align: right;
+  white-space: pre-line;
   font-weight: 500;
 }
 @media (min-width: 820px) {
