@@ -1,4 +1,4 @@
-// The website's wall of classes, drifting behind the "Find your TA" page (same tiles and colours as website/wow/3-wall.html).
+// The website's wall of classes, drifting behind every page but a chat (same tiles and colours as website/wow/3-wall.html).
 // app.js says when it shows; it stands still while anything covers it, so the app stays quick.
 const WALL = (() => {
   const CLASSES = [

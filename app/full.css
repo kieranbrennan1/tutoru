@@ -1,0 +1,501 @@
+/* TutorU on a computer: every page runs from side to side and from top to bottom, and its words grow with the window
+   (owner, 2026-12-29: "fully use the whole screen ... the profile one, make that be a lot bigger").
+   The strip of class wall at the top is the same on every page; see start.css. Phones are untouched. */
+@media (min-width: 820px) {
+  .screen.glass {
+    /* one margin for every page, and three sizes of words that follow the window's width and height */
+    --side: clamp(20px, 2.6vw, 56px);
+    --big: clamp(20px, min(1.7vw, 3vh), 44px);
+    --mid: clamp(17px, min(1.32vw, 2.35vh), 34px);
+    --small: clamp(15px, min(1.12vw, 2vh), 28px);
+    --air: clamp(12px, 2.3vh, 30px);
+    display: flex;
+    flex-direction: column;
+  }
+  .screen.glass::after {
+    display: none;
+  }
+  .glass > * {
+    flex: none;
+  }
+  .glass > .pane {
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+    padding-bottom: clamp(24px, 4vh, 48px);
+  }
+  .glass > .pane > * {
+    flex: none;
+  }
+  .glass .lt h1 {
+    font-size: clamp(52px, min(4.6vw, 8.4vh), 110px);
+  }
+  .glass .glabel {
+    padding: clamp(24px, 4.4vh, 48px) 20px 12px;
+    font-size: var(--big);
+  }
+  .glass .rt b {
+    font-size: var(--mid);
+  }
+  .glass .rt span,
+  .glass .hlink,
+  .glass .spec em {
+    font-size: var(--small);
+  }
+  .glass .chev,
+  .glass .hrow .rt span .ic {
+    width: var(--small);
+    height: var(--small);
+  }
+  .glass .btn.sm {
+    height: auto;
+    min-height: 34px;
+    padding: 0.45em 1.15em;
+    font-size: var(--small);
+  }
+  .glass .glabel span,
+  .glass .dt small,
+  .glass .grade,
+  .glass .row.add,
+  .glass .foot,
+  .glass .cancel,
+  .glass .hrow .day,
+  .glass .opt,
+  .glass .sx-past,
+  .glass .rating {
+    font-size: var(--small);
+  }
+  .glass .hrow .day {
+    width: 3.2em;
+  }
+  .glass .dt {
+    width: clamp(62px, 4.6vw, 84px);
+  }
+
+  /* ---------- Profile: the card and the studies each take half of the screen ---------- */
+  .glass > .pane > .pf {
+    flex: 1 0 auto;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 clamp(20px, 3.4vw, 80px);
+    align-items: stretch;
+  }
+  .pf-me {
+    container-type: inline-size;
+  }
+  .glass .mcard {
+    padding: 5.4cqi 5.8cqi;
+    border-radius: 24px;
+    /* a wide, short window: the card gives way before the page has to scroll */
+    aspect-ratio: auto;
+    height: min(calc((100cqi - 40px) / 1.586), max(300px, 100vh - 300px));
+    min-height: min-content;
+  }
+  .glass .mc-top,
+  .glass .mc-foot {
+    font-size: clamp(15px, 3cqi, 32px);
+  }
+  .glass .mc-top span:first-child {
+    font-size: clamp(21px, 4.6cqi, 50px);
+  }
+  .glass .mc-name {
+    font-size: clamp(44px, 11.5cqi, 130px);
+    margin-bottom: 3.4cqi;
+  }
+  .glass .mc-name.long {
+    font-size: clamp(32px, 7.6cqi, 64px);
+  }
+  .glass .mc-foot {
+    padding-top: 3cqi;
+  }
+  .glass .offer {
+    padding: var(--air) 0;
+    font-size: var(--small);
+  }
+  .glass .offer b {
+    font-size: var(--big);
+  }
+  /* the lines share the height, so the last one ends near the bottom */
+  .pf-study {
+    display: flex;
+    flex-direction: column;
+    padding-right: 20px;
+  }
+  .pf-study .glabel {
+    padding-left: 0;
+    padding-right: 0;
+  }
+  .pf-study .group {
+    display: contents;
+  }
+  .pf-study .spec,
+  .pf-study .row {
+    flex: 1 0 auto;
+    min-height: 50px;
+    max-height: max(124px, 14vh);
+    padding-top: 5px;
+    padding-bottom: 5px;
+    align-items: center;
+    border-top: 1px solid var(--line);
+  }
+  .pf-study .group:last-child .row:last-child,
+  .pf-study .spec:last-child {
+    border-bottom: 1px solid var(--line);
+  }
+  .pf-study .row::before {
+    display: none;
+  }
+  .glass .spec {
+    grid-template-columns: clamp(100px, 9vw, 170px) 1fr auto;
+  }
+  .glass .spec span {
+    font-size: var(--small);
+  }
+  .glass .spec b {
+    font-size: var(--big);
+  }
+  .glass .cn {
+    width: clamp(100px, 9vw, 170px);
+    margin-right: -2px;
+  }
+  .glass .cn b {
+    font-size: var(--big);
+  }
+  .glass .cn small {
+    font-size: clamp(12px, 0.95vw, 17px);
+  }
+  .glass .leaving {
+    margin-top: clamp(16px, 3vh, 34px);
+    font-size: var(--small);
+  }
+
+  /* ---------- Sessions: the month fills the left side down to the bottom ---------- */
+  .glass > .pane > .sx {
+    flex: 1 0 auto;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(48px, 6vw, 130px);
+    align-items: stretch;
+  }
+  .sx .cal {
+    display: flex;
+    flex-direction: column;
+  }
+  .sx .cal h2 {
+    font-size: calc(var(--big) * 1.15);
+  }
+  .sx .cal-w span {
+    font-size: var(--small);
+  }
+  .sx .cal-g {
+    flex: 1 0 auto;
+    grid-auto-rows: minmax(58px, 1fr);
+  }
+  .sx .cal-d {
+    height: auto;
+    padding-top: clamp(5px, 1.2vh, 14px);
+  }
+  .sx .cal-d b {
+    width: clamp(34px, 5.2vh, 52px);
+    height: clamp(34px, 5.2vh, 52px);
+    font-size: var(--mid);
+  }
+  .sx .dot-s {
+    width: clamp(6px, 0.9vh, 9px);
+    height: clamp(6px, 0.9vh, 9px);
+  }
+  .sx .sx-part h2 {
+    font-size: var(--small);
+  }
+  .sx .sx-row {
+    font-size: var(--small);
+  }
+  .sx .sx-row b,
+  .sx .sx-row .sx-where b {
+    font-size: var(--mid);
+  }
+  .sx .sx-all .sx-row {
+    grid-template-columns: clamp(130px, 11vw, 210px) minmax(0, 1fr) minmax(0, 0.8fr);
+    padding: var(--air) 0;
+  }
+
+  /* ---------- a tutor's Today: requests on the left, what's coming up on the right ---------- */
+  .agcols {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 clamp(16px, 3vw, 72px);
+  }
+  .agcols > section:only-child {
+    grid-column: span 2;
+  }
+  .agcols .ses {
+    gap: clamp(14px, 1.6vw, 28px);
+    padding: var(--air) 0;
+  }
+  .agcols .ses .rt {
+    flex: 1;
+    display: flex;
+    gap: 3px;
+    align-items: flex-start;
+  }
+  .agcols .ses .rt span:last-child {
+    align-self: flex-start;
+  }
+  .agcols .ses .end.acts {
+    width: auto;
+    gap: 8px clamp(8px, 1vw, 18px);
+  }
+  .glass .dt b {
+    font-size: clamp(34px, 5vh, 50px);
+  }
+
+  /* ---------- pages made of several short lists: two columns, read down and then across ---------- */
+  .pane:has(.ta-head),
+  .pane:has(> .group [data-act="toggleTaking"]) {
+    display: block;
+    columns: 2;
+    column-gap: clamp(16px, 3vw, 72px);
+  }
+  .pane > .lt,
+  .pane > .actionbar {
+    column-span: all;
+  }
+  .pane > .glabel {
+    break-after: avoid;
+  }
+  .pane > .group,
+  .pane > .ta-head,
+  .pane > .stats {
+    break-inside: avoid;
+  }
+
+  /* ---------- a class: its people two across ---------- */
+  .pane:has(> .class-head) > .seg + .group {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: clamp(32px, 5vw, 110px);
+    border-bottom: 0;
+  }
+  .pane:has(> .class-head) > .seg + .group .row {
+    padding: var(--air) 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .pane:has(> .class-head) > .seg + .group .row::before {
+    display: none;
+  }
+  .glass .class-head h1 {
+    font-size: clamp(44px, min(4vw, 7vh), 68px);
+  }
+
+  /* ---------- Classes: the same size as before on a laptop, growing with a bigger window ---------- */
+  .screen:has(.a-bar) {
+    --grow: max(1px, min(100vw / 1440, 100vh / 800, 1.7px));
+  }
+  .a-title h1 {
+    font-size: calc(38 * var(--grow));
+  }
+  .a-title button,
+  .a-bar .searchbar input {
+    font-size: calc(16 * var(--grow));
+  }
+  .ctiles .chead .k {
+    font-size: calc(12.5 * var(--grow));
+  }
+  .ctiles .chead b {
+    font-size: calc(23 * var(--grow));
+  }
+  .ctiles .who1 {
+    min-height: calc(42 * var(--grow));
+  }
+  .ctiles .who1 .rt b {
+    font-size: calc(15 * var(--grow));
+  }
+  .ctiles .who1 .rt > span {
+    font-size: calc(13 * var(--grow));
+  }
+  .ctiles .who1 .av {
+    --s: calc(30 * var(--grow)) !important;
+  }
+  .ctiles .all,
+  .ctiles .nobody {
+    font-size: calc(14 * var(--grow));
+  }
+  .ctiles .all {
+    min-height: calc(32 * var(--grow));
+  }
+  /* a class with no "See all" keeps that line's space, so the people line up across the row */
+  .ctiles:has(.all) .people:last-child {
+    margin-bottom: calc(32 * var(--grow));
+  }
+  .glass .say,
+  .glass .ago {
+    font-size: var(--small);
+  }
+
+  /* ---------- sign-up and setup: the choices sit side by side and share the screen; forms keep a readable width ---------- */
+  .screen:has(.onboard),
+  .flat:has(.welcome) {
+    --grow: max(1px, min(100vw / 1440, 100vh / 800, 1.7px));
+  }
+  .screen:has(.setpage) {
+    --side: clamp(24px, 5vw, 120px);
+  }
+  .screen:has(.welcome) {
+    --side: max(24px, calc(50% - 300 * var(--grow)));
+  }
+  .setpage .card h1 {
+    font-size: calc(40 * var(--grow));
+    margin-bottom: calc(20 * var(--grow));
+  }
+  .onboard .card .lede,
+  .onboard .fld:not(.code),
+  .onboard .btn,
+  .onboard .searchbar input {
+    font-size: calc(17 * var(--grow));
+  }
+  .onboard .btn.block,
+  .setpage .fld {
+    height: calc(50 * var(--grow));
+  }
+  .setpage .fld-label,
+  .setpage .fine,
+  .setpage .forgot,
+  .setpage .authlinks,
+  .setpage .pwbox button {
+    font-size: calc(14.5 * var(--grow));
+  }
+  .setpage .pwbox button {
+    top: 0;
+    height: calc(50 * var(--grow));
+  }
+  .setpage .more {
+    font-size: calc(16 * var(--grow));
+  }
+  .setpage .chip {
+    height: calc(40 * var(--grow));
+    border-radius: calc(20 * var(--grow));
+    font-size: calc(15 * var(--grow));
+  }
+  .setpage.form .card {
+    width: min(100%, calc(600 * var(--grow)));
+    margin: auto;
+    padding: 0 0 clamp(0px, 100vh - 690px, 64 * var(--grow)); /* a short window needs that room for the form */
+  }
+  .setpage .card > .searchbar,
+  .setpage:not(.form) .card > .btn.block {
+    align-self: center;
+    width: min(100%, calc(600 * var(--grow)));
+  }
+  .tiles.two {
+    grid-template-columns: 1fr 1fr;
+  }
+  .tiles .face {
+    padding: calc(24 * var(--grow));
+  }
+  .tiles .face b {
+    font-size: calc(46 * var(--grow));
+  }
+  .tiles.four .face b {
+    font-size: calc(38 * var(--grow));
+  }
+  .tiles.four .face {
+    padding: calc(20 * var(--grow));
+  }
+  .tiles .face span {
+    margin-top: calc(6 * var(--grow));
+    font-size: calc(17 * var(--grow));
+    line-height: calc(22 * var(--grow));
+  }
+  /* two choices, one with a line under it: both names sit at the same height */
+  .tiles.two:has(span) .face:not(:has(span)) {
+    padding-bottom: calc(52 * var(--grow));
+  }
+  .tiles.areas,
+  .progs,
+  .picks {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .tiles.areas .face {
+    padding: 10px calc(18 * var(--grow));
+  }
+  .tiles.areas .face b {
+    font-size: calc(21 * var(--grow));
+  }
+  .prow {
+    min-height: 9vh;
+    padding: 8px calc(16 * var(--grow));
+  }
+  .prow b {
+    font-size: calc(16 * var(--grow));
+  }
+  .cpick {
+    min-height: 13vh;
+    padding: calc(13 * var(--grow)) calc(15 * var(--grow));
+  }
+  .cpick .k {
+    font-size: calc(13 * var(--grow));
+  }
+  .cpick b {
+    font-size: calc(19 * var(--grow));
+  }
+  /* A to Z, two schools to a line */
+  .setpage .js-schools {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: clamp(32px, 5vw, 110px);
+    align-content: start;
+  }
+  .setpage .js-schools .row:nth-child(2)::before {
+    display: none;
+  }
+  .setpage .js-schools .empty {
+    grid-column: span 2;
+  }
+  .setpage .school .rt b {
+    font-size: calc(17 * var(--grow));
+  }
+  .setpage .school .v {
+    font-size: calc(14 * var(--grow));
+  }
+  .welcome h1 {
+    font-size: calc(50 * var(--grow));
+  }
+  .welcome .app-logo {
+    width: calc(64 * var(--grow));
+    height: calc(64 * var(--grow));
+    border-radius: calc(16 * var(--grow));
+  }
+  .flat:has(.welcome) #wall {
+    height: calc(50% - 205 * var(--grow));
+  }
+}
+/* a narrow computer window or a tablet standing up: two columns would squeeze the words */
+@media (min-width: 820px) and (max-width: 1099px) {
+  .agcols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .agcols > section:only-child {
+    grid-column: auto;
+  }
+  .glass > .pane > .sx {
+    gap: 36px;
+  }
+  .sx .sx-all .sx-row {
+    grid-template-columns: 112px minmax(0, 1fr);
+    gap: 3px 14px;
+  }
+  .sx .sx-all .sx-where {
+    grid-area: 2 / 2;
+    text-align: left;
+  }
+  .sx .sx-all .sx-day {
+    grid-row: 1 / 3;
+  }
+  .tiles.areas,
+  .progs,
+  .picks {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .tiles.areas .face:last-child:nth-child(odd) {
+    grid-column: auto;
+  }
+}

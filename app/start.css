@@ -1,0 +1,1051 @@
+/* TutorU: every page sits straight on the screen and the class wall fades into it at the top (owner, 2026-12-29: no "bubbles").
+   Sign-up and setup are one question per page; the main page is classes with their people. */
+
+/* ---------- a class tile, the same on the wall, in setup and on the main page ---------- */
+.face {
+  --k: #16181d;
+  --mix: 9%;
+  background: color-mix(in srgb, var(--k) var(--mix), #fbf9f4);
+  color: var(--ink, var(--k));
+  border-radius: 20px;
+}
+.kb { --k: #2456c4; --mix: 11%; }
+.kr { --k: #8e1b2b; --mix: 13%; }
+.kg { --k: #1f5a43; --mix: 16%; }
+.ky { --k: #cfa95e; --mix: 34%; --ink: #7d5d22; }
+.kw { --mix: 0%; }
+
+/* ---------- every other page: straight on the screen, the wall fading into the paper at the top corner ---------- */
+.screen.glass {
+  background: none;
+  box-shadow: none;
+  filter: none;
+}
+#wall::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background:
+    linear-gradient(to bottom, rgba(251, 249, 244, 0.25) 20%, #fbf9f4 92%),
+    linear-gradient(to right, #fbf9f4 38%, rgba(251, 249, 244, 0) 92%);
+  transition: opacity 0.3s;
+}
+.flat #wall::after {
+  opacity: 1;
+}
+/* it ends above the first line of the page, so no words ever sit on it */
+.flat #wall {
+  bottom: auto;
+  height: 104px;
+  background: none;
+}
+.flat.down #wall {
+  opacity: 0;
+}
+#wall {
+  transition: opacity 0.3s;
+}
+.pane {
+  padding: 8px 0 14px;
+}
+.glass > .mbrand {
+  margin: 8px 12px;
+  padding: 0 16px 0 7px;
+}
+.glass > .nav {
+  height: calc(60px + var(--top));
+  margin: 0;
+  padding-left: 12px;
+  padding-right: 12px;
+}
+.nav:not(.scrolled) {
+  background: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.class-head .full {
+  margin: 8px auto 0;
+  max-width: 340px;
+  font-size: 15px;
+  line-height: 1.35;
+  color: var(--text2);
+  text-wrap: balance;
+}
+
+/* a class name is never more than two lines */
+.rt b.two {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+/* ---------- sign-up and setup: one page per question ---------- */
+.screen:has(.onboard) {
+  background: none;
+  box-shadow: none;
+  filter: none;
+}
+.screen:has(.onboard)::after {
+  display: none;
+}
+/* the wall stays put while the pages of glass slide over it */
+.screen.behind:has(+ .screen .onboard),
+.screen.behind:has(+ .screen.glass) {
+  transform: translateX(-100%);
+  filter: none;
+}
+.screen.fade .onboard .card {
+  transform: translateX(36px);
+}
+.onboard .card {
+  transition: transform 0.45s var(--ease);
+}
+.welcome,
+.setpage {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 0 20px max(22px, calc(var(--bot) + 6px));
+}
+.setpage:not(.form) {
+  height: 100%;
+}
+.welcome {
+  justify-content: flex-end;
+}
+.card {
+  padding-top: 26px;
+}
+.setpage:not(.form) .card {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.card h1 {
+  font: 600 34px / 1.04 var(--serif);
+  letter-spacing: -0.025em;
+  text-align: center;
+  text-wrap: balance;
+  margin: 0 6px 18px;
+}
+.card .lede {
+  font-size: 17px;
+  line-height: 1.4;
+  color: var(--text2);
+  text-align: center;
+  text-wrap: balance;
+  margin: -8px 6px 20px;
+}
+.card .lede b {
+  color: var(--text);
+  font-weight: 600;
+}
+.welcome .card {
+  text-align: center;
+}
+/* the first page has room above its words, so the wall fills it */
+.flat:has(.welcome) #wall {
+  height: calc(100% - 450px);
+  min-height: 104px;
+}
+.flat:has(.welcome) #wall::after {
+  background: linear-gradient(to bottom, rgba(251, 249, 244, 0.1) 40%, #fbf9f4 98%);
+}
+.welcome h1 {
+  font-size: 46px;
+  line-height: 0.98;
+  margin: 18px 0 14px;
+}
+.welcome h1 em {
+  font-weight: 500;
+  color: #93702f;
+}
+.welcome .lede {
+  margin: 0 0 24px;
+}
+.welcome .app-logo {
+  width: 64px;
+  height: 64px;
+  border-radius: 16px;
+}
+.welcome .btn + .btn {
+  margin-top: 10px;
+}
+
+/* back and how far along */
+.setnav {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 64px;
+  flex: none;
+  padding: 0 4px;
+}
+.pushed .setnav {
+  height: calc(64px + var(--top));
+  padding-top: var(--top);
+}
+.round {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  margin-left: -12px;
+  color: var(--accent);
+}
+.round .ic {
+  width: 26px;
+  height: 26px;
+  margin-left: -2px;
+}
+.prog {
+  flex: 1;
+  height: 8px;
+  margin-right: 8px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #e9e3d6;
+}
+.prog i {
+  display: block;
+  height: 100%;
+  border-radius: 8px;
+  background: var(--accent);
+}
+
+/* the choices share the page between them */
+.tiles {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  gap: 10px;
+}
+.tiles.two {
+  grid-auto-rows: 1fr;
+}
+.tiles.four {
+  grid-template: 1fr 1fr / 1fr 1fr;
+}
+.tiles .face {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 20px;
+  min-width: 0;
+  transition: transform 0.15s var(--ease);
+}
+.tiles .face:active,
+.prow:active,
+.cpick:active {
+  transform: scale(0.975);
+}
+.tiles .face b {
+  font: 600 40px / 1 var(--serif);
+  letter-spacing: -0.03em;
+}
+.tiles.four .face {
+  padding: 16px;
+}
+.tiles.four .face b {
+  font-size: 27px;
+}
+.tiles .face span {
+  margin-top: 6px;
+  font-size: 16px;
+  opacity: 0.85;
+}
+.face .chk {
+  position: absolute;
+  right: 16px;
+  top: 16px;
+  width: 24px;
+  height: 24px;
+  stroke-width: 2.6;
+}
+.tiles .on,
+.prow.on,
+.cpick.on {
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+.tiles.areas {
+  grid-template-columns: 1fr 1fr;
+  grid-auto-rows: minmax(max-content, 1fr); /* never shorter than the name inside; scrolls on a tiny phone */
+  gap: 8px;
+  overflow: auto;
+  scrollbar-width: none;
+}
+.tiles.areas .face {
+  justify-content: center;
+  min-height: 50px;
+  padding: 8px 14px;
+  border-radius: 16px;
+}
+.tiles.areas .face:last-child:nth-child(odd) {
+  grid-column: span 2;
+}
+.tiles.areas .face b {
+  font-size: 17px;
+  line-height: 1.08;
+  letter-spacing: -0.015em;
+}
+.card .searchbar {
+  flex: none;
+  margin: 0 0 12px;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.fill {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.fill::-webkit-scrollbar,
+.tiles.areas::-webkit-scrollbar {
+  display: none;
+}
+.card .js-schools {
+  margin: 0;
+  max-height: none;
+  border: 0;
+}
+.progs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.prow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 52px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.prow b {
+  flex: 1;
+  min-width: 0;
+  font-weight: 500;
+  font-size: 15px;
+  line-height: 1.2;
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+.prow.on,
+.prow .chk {
+  color: var(--accent);
+}
+
+/* picking classes */
+.chips {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin-bottom: 12px;
+}
+.chips::-webkit-scrollbar {
+  display: none;
+}
+.chip {
+  flex: none;
+  height: 40px;
+  padding: 0 15px;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-size: 15px;
+  font-weight: 500;
+}
+.chip.on {
+  background: var(--text);
+  color: #fbf9f4;
+  box-shadow: none;
+}
+.picks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.cpick {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 78px;
+  padding: 11px 12px;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.k {
+  font-size: 12.5px;
+  font-weight: 600;
+  opacity: 0.8;
+}
+.cpick b {
+  margin-top: 3px;
+  padding-right: 4px;
+  font: 600 17px / 1.12 var(--serif);
+  letter-spacing: -0.01em;
+}
+/* a class name is two lines at most, then ... */
+.cpick b,
+.chead b {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.cpick .check {
+  position: absolute;
+  right: 9px;
+  top: 8px;
+}
+.cpick .check .ic {
+  width: 19px;
+  height: 19px;
+  color: var(--text2);
+}
+.cpick.on {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 7%, #fff);
+}
+.cpick.on .check .ic {
+  color: var(--accent);
+}
+.more {
+  width: 100%;
+  height: 48px;
+  text-align: center;
+  color: var(--accent);
+  font-weight: 600;
+}
+.card .fill + .btn {
+  flex: none;
+  margin-top: 12px;
+}
+.onboard .empty.waiting,
+.onboard > .empty {
+  margin: 28vh 12px 0;
+  padding: 30px 20px;
+}
+
+/* ---------- the main page: classes with their people ---------- */
+.screen:has(.a-bar) {
+  background: none;
+  filter: none;
+}
+.a-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  height: 60px;
+  padding: 0 12px;
+}
+.a-bar .mbrand {
+  margin: 0;
+  padding: 0 16px 0 7px;
+}
+/* search is a round button until it's tapped, then it takes the whole row */
+.a-bar .searchbar {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin: 0 0 0 auto;
+  padding: 0 12px;
+  border-radius: 22px;
+  overflow: hidden;
+  background: rgba(251, 249, 244, 0.96);
+  cursor: pointer;
+  transition: width 0.35s var(--ease);
+}
+.a-bar .searchbar .ic {
+  color: var(--accent);
+}
+.a-bar .searchbar input {
+  opacity: 0;
+  min-width: 10px;
+}
+.a-bar:focus-within .searchbar:focus-within,
+.searching .a-bar .searchbar {
+  width: 100%;
+}
+.a-bar .searchbar:focus-within input,
+.searching .a-bar .searchbar input {
+  opacity: 1;
+}
+.a-bar:has(.searchbar:focus-within) .mbrand,
+.searching .a-bar .mbrand {
+  display: none;
+}
+.screen:has(.a-bar) .js-body,
+.screen:has(.a-bar) .js-results:not(:empty) {
+  margin: 0 8px;
+  padding: 14px 10px 10px;
+  border-radius: 0;
+  background: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: none;
+}
+.a-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 6px 10px;
+}
+.a-title h1 {
+  font: 600 27px / 1.1 var(--serif);
+  letter-spacing: -0.02em;
+}
+.a-title button {
+  height: 44px;
+  margin: -8px 0;
+  color: var(--accent);
+  font-size: 15px;
+  font-weight: 600;
+}
+.ctiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.ctiles .face {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 12px 10px 8px 12px;
+}
+.chead {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+.chead .k {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.chead .chev {
+  width: 17px;
+  height: 17px;
+  color: inherit;
+}
+.chead b {
+  margin-top: 2px;
+  text-wrap: balance;
+  font: 600 19px / 1.05 var(--serif);
+  letter-spacing: -0.015em;
+}
+.people {
+  margin-top: auto;
+  padding-top: 6px;
+  color: var(--text);
+}
+.who1 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 42px;
+}
+.who1 .rt {
+  min-width: 0;
+  line-height: 1.2;
+}
+.who1 .rt b {
+  display: block;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.who1 .rt > span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  color: #55534e;
+}
+.who1 .av {
+  background: rgba(255, 255, 255, 0.8);
+}
+.who1 .st1 {
+  font-size: inherit;
+}
+.st1 {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.st1 .ic {
+  width: 12px;
+  height: 12px;
+  color: #b98a2f;
+  fill: currentColor;
+}
+.nobody {
+  margin: auto 0 6px;
+  padding-top: 10px;
+  font-size: 14px;
+  opacity: 0.85;
+}
+.all {
+  min-height: 32px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+@media (max-width: 819px) {
+  /* the other pages: less empty space, so most of each page shows at once */
+  .pane > .lt {
+    padding: 10px 20px 6px;
+  }
+  .lt h1 {
+    font-size: 36px;
+  }
+  .glabel {
+    padding: 24px 20px 8px;
+    font-size: 22px;
+  }
+  .row {
+    min-height: 50px;
+  }
+  .thread {
+    padding: 10px 0;
+  }
+  .mcard {
+    aspect-ratio: 2;
+    margin-top: 8px;
+  }
+  .mc-name {
+    font-size: 36px;
+  }
+  /* their classes are already the main page, so Profile only keeps the way to change them */
+  .pf-study .glabel:last-of-type + .group {
+    display: none;
+  }
+  /* the five best-rated; everyone else is under their class */
+  .thread[data-act="message"]:nth-child(n + 6) {
+    display: none;
+  }
+  /* an odd class out takes the whole row, its two people side by side */
+  .ctiles .face:last-child:nth-child(odd) {
+    grid-column: span 2;
+  }
+  .ctiles .face:last-child:nth-child(odd) .people {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+}
+/* a short phone: smaller tiles before any scrolling */
+@media (max-height: 700px) {
+  .card h1 {
+    font-size: 29px;
+    margin-bottom: 12px;
+  }
+  .tiles.areas {
+    gap: 6px;
+  }
+  .tiles.areas .face {
+    min-height: 40px;
+    padding: 4px 12px;
+  }
+  .tiles.areas .face b {
+    font-size: 15.5px;
+  }
+  .welcome h1 {
+    font-size: 40px;
+  }
+}
+@media (min-width: 820px) {
+  .setup #tabbar {
+    background: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .screen:has(.onboard) {
+    --side: max(24px, calc(50% - 300px));
+  }
+  .screen:has(.a-bar) {
+    --side: 20px;
+  }
+  .pane {
+    padding: 8px 0 28px;
+  }
+  .glass > .nav {
+    padding: 0;
+  }
+  .pane > .lt {
+    padding-top: 20px;
+  }
+  .welcome {
+    justify-content: center;
+  }
+  /* the words are in the middle here, so the wall stops higher up, and stays clear of the logo in the corner */
+  .flat:has(.welcome) #wall {
+    height: calc(50% - 200px);
+  }
+  .flat:has(.welcome) #wall::after {
+    background:
+      radial-gradient(circle at 0 0, #fbf9f4 150px, rgba(251, 249, 244, 0) 380px),
+      linear-gradient(to bottom, rgba(251, 249, 244, 0.1) 40%, #fbf9f4 98%);
+  }
+  .pushed .setnav {
+    height: 64px;
+    padding-top: 0;
+  }
+  .screen.pushed:has(.onboard) {
+    padding-top: var(--top);
+  }
+  .screen.behind:has(+ .screen .onboard),
+  .screen.behind:has(+ .screen.glass) {
+    transform: none;
+    opacity: 0;
+  }
+  .a-bar {
+    height: 76px;
+    padding: 0;
+  }
+  .a-bar .searchbar,
+  .a-bar .searchbar:focus-within {
+    width: 360px;
+  }
+  .a-bar .searchbar input {
+    opacity: 1;
+  }
+  .a-bar:focus-within .searchbar:focus-within,
+  .searching .a-bar .searchbar {
+    width: 360px;
+  }
+  .screen:has(.a-bar) .js-body,
+  .screen:has(.a-bar) .js-results:not(:empty) {
+    margin: 0;
+    padding: 22px 22px 24px;
+  }
+  .a-title h1 {
+    font-size: 38px;
+  }
+  .ctiles {
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 14px;
+  }
+  .ctiles .face {
+    padding: 18px 16px 12px 18px;
+  }
+  .chead b {
+    font-size: 23px;
+  }
+  .tiles .face:hover,
+  .prow:hover,
+  .cpick:hover,
+  .chip:not(.on):hover {
+    filter: brightness(0.97);
+  }
+}
+
+/* ---------- Sessions: a month with dots, and every session listed beside it ---------- */
+.dot-s {
+  display: block;
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ok);
+}
+.dot-s.wait {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px var(--wait);
+}
+.dot-s.off {
+  background: var(--accent);
+}
+.dot-s.past {
+  background: var(--text3);
+}
+.cal header {
+  display: flex;
+  align-items: center;
+  padding: 0 8px 6px 20px;
+}
+.cal h2 {
+  flex: 1;
+  font: 600 22px / 1.2 var(--serif);
+  letter-spacing: -0.015em;
+  font-variant-numeric: lining-nums;
+}
+.cal h2 span {
+  font-weight: 500;
+  color: var(--text2);
+}
+.cal header button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--accent);
+}
+.cal-w,
+.cal-g {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  padding: 0 10px;
+}
+.cal-w span {
+  padding-bottom: 6px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text2);
+}
+.cal-d {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  height: 46px;
+  padding-top: 2px;
+}
+.cal-d b {
+  display: grid;
+  place-items: center;
+  width: 33px;
+  height: 33px;
+  border-radius: 50%;
+  font-size: 17px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.cal-d.has b {
+  font-weight: 600;
+}
+.cal-d.out b {
+  color: var(--text3);
+}
+.cal-d.today b {
+  font-weight: 600;
+  color: var(--accent);
+}
+.cal-d.sel b {
+  background: var(--text);
+  color: var(--bg);
+}
+.cal-d.today.sel b {
+  background: var(--accent);
+}
+.dots {
+  display: flex;
+  gap: 3px;
+}
+.cal-open {
+  margin: 8px 20px 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.cal-open h3 {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text2);
+}
+.sx-all {
+  padding: 0 20px;
+}
+.sx-part {
+  padding-top: 26px;
+}
+.sx-part h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+  font-size: 15px;
+  font-weight: 600;
+}
+.sx-part h2 .dot-s {
+  width: 8px;
+  height: 8px;
+}
+.sx-row {
+  display: grid;
+  grid-template-columns: 108px minmax(0, 1fr);
+  gap: 3px 14px;
+  width: 100%;
+  padding: 15px 0;
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--text2);
+}
+.sx-row + .sx-row {
+  border-top: 1px solid var(--line);
+}
+.sx-day,
+.sx-what {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.sx-row b {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--text);
+}
+.sx-day {
+  grid-row: 1 / 3;
+  font-variant-numeric: tabular-nums;
+}
+.sx-where {
+  grid-area: 2 / 2;
+}
+.sx-row .sx-where b {
+  font-size: 15px;
+  color: var(--accent);
+}
+.sx-past {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  margin-top: 18px;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--text2);
+}
+.sx-past .ic {
+  width: 16px;
+  height: 16px;
+}
+.sx-none {
+  padding-top: 26px;
+}
+.sx-none h2 {
+  margin-bottom: 18px;
+  font: 600 24px / 1.1 var(--serif);
+  letter-spacing: -0.015em;
+}
+.sx-row.was {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+.sx-row.was .stars {
+  margin: 0;
+}
+.sx-facts {
+  margin-top: 14px;
+}
+.sx-facts div {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+.sx-facts dt {
+  color: var(--text2);
+}
+.sx-facts dd {
+  text-align: right;
+  font-weight: 500;
+}
+@media (min-width: 820px) {
+  .flat #wall {
+    height: 128px;
+  }
+  #tabbar button.on {
+    background: none;
+  }
+  .screen:has(.sx) {
+    --side: max(28px, calc(50% - 580px));
+  }
+  .sx {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: 72px;
+    align-items: start;
+    padding: 22px 20px 0;
+  }
+  .cal header {
+    padding: 0 0 10px 0;
+  }
+  .cal h2 {
+    font-size: 26px;
+  }
+  .cal-w,
+  .cal-g {
+    padding: 0;
+    margin: 0 -8px;
+  }
+  .cal-w span {
+    padding-bottom: 8px;
+    font-size: 13px;
+  }
+  .cal-d {
+    height: 58px;
+    padding-top: 5px;
+    border-top: 1px solid var(--line);
+  }
+  .cal-d b {
+    width: 34px;
+    height: 34px;
+  }
+  .cal-d.has:hover:not(.sel) b {
+    background: var(--surface2);
+  }
+  .cal-open {
+    margin: 0 -8px;
+    padding: 16px 8px 0;
+  }
+  .sx-all {
+    padding: 0;
+  }
+  .sx-part:first-child,
+  .sx-none {
+    padding-top: 11px;
+  }
+  .sx-part {
+    padding-top: 34px;
+  }
+  .sx-all .sx-row {
+    grid-template-columns: 130px minmax(0, 1fr) minmax(0, 0.8fr);
+    gap: 24px;
+    align-items: center;
+    padding: 17px 0;
+  }
+  .sx-all .sx-day,
+  .sx-all .sx-where {
+    grid-area: auto;
+  }
+  .sx-all .sx-where {
+    text-align: right;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #wall,
+  #wall::after {
+    transition: none;
+  }
+}
+@media (max-width: 350px) {
+  .tiles.four .face b {
+    font-size: 22px;
+  }
+  .cpick b {
+    font-size: 14px;
+  }
+}

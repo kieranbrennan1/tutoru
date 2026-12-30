@@ -38,6 +38,7 @@ section { scroll-margin-top: 70px; }
 .pill:hover .ar { width: 16px; opacity: 1; transform: none; }
 .pill:active { transform: scale(.97); }
 .pill.mag { transition: transform .35s var(--ease), box-shadow .35s var(--ease), background .3s, gap .35s var(--ease), translate .45s var(--ease); }
+.pill[hidden] { display: none; }
 .pill.red { background: var(--red); color: #fff; box-shadow: 0 10px 24px -14px var(--red); }
 .pill.red:hover { box-shadow: 0 18px 34px -14px var(--red); }
 .pill.gold { background: linear-gradient(135deg, #DDBC74, var(--gold) 55%, #B98F45); color: var(--ink); box-shadow: 0 10px 24px -14px #93702F; }
@@ -231,6 +232,9 @@ textarea.in { height: 100px; padding: 13px 16px; resize: vertical; line-height: 
 .chips button { height: 40px; padding: 0 16px; border-radius: 999px; background: var(--chip); font-weight: 600; font-size: 15px; transition: background .25s, color .25s, transform .3s var(--ease); }
 .chips button:hover { transform: translateY(-1px); }
 .chips button.on { background: var(--red); color: #fff; }
+.chips .own { display: flex; align-items: center; gap: 2px; height: 40px; padding: 0 16px; border-radius: 999px; background: var(--chip); font-weight: 600; font-size: 15px; cursor: text; }
+.chips .own input { width: 74px; padding: 0; border: 0; outline: 0; background: none; font: inherit; font-size: 16px; color: inherit; }
+.chips .own.on { background: var(--red); color: #fff; } .chips .own.on input { width: 34px; } .chips .own:focus-within { box-shadow: 0 0 0 2px var(--red); }
 .hits { margin-top: 6px; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; background: #fff; }
 .hits button { display: block; width: 100%; text-align: left; padding: 11px 16px; font-size: 15px; color: var(--muted); }
 .hits button + button { border-top: 1px solid var(--line); }
@@ -240,6 +244,16 @@ textarea.in { height: 100px; padding: 13px 16px; resize: vertical; line-height: 
 .picked { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 52px; padding: 8px 16px; border-radius: 14px; background: var(--t1); font-size: 15px; }
 .picked span { color: var(--muted); } .picked b { color: var(--ink); margin-right: 8px; }
 .picked button { color: var(--red); font-weight: 600; flex: none; }
+/* sign up starts here: their school */
+.card:not(.wide) .find { display: block; margin: 24px 0 12px; }
+.schools { height: min(330px, 42svh); overflow: auto; overscroll-behavior: contain; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--line); background: #fff; }
+.schools button { display: flex; justify-content: space-between; align-items: center; gap: 14px; width: 100%; min-height: 50px; padding: 11px 16px; text-align: left; font-size: 15.5px; color: var(--ink); transition: background .2s; }
+.schools button + button { border-top: 1px solid var(--line); }
+.schools button:hover { background: var(--t1); }
+.schools .ar2, .schools small { flex: none; font-size: 13px; color: var(--muted); }
+.schools p { padding: 16px; font-size: 15px; color: var(--muted); }
+.picked.sch { margin-top: 24px; } .picked.sch + .role { margin-top: 12px; }
+.card .later { margin-top: 28px; }
 .card .done { text-align: center; padding-top: 6px; }
 .tick { width: 66px; height: 66px; border-radius: 50%; background: var(--red); display: grid; place-items: center; margin: 0 auto 22px; box-shadow: 0 14px 30px -14px var(--red); animation: pop .6s var(--ease); }
 .tick::after { content: ""; width: 24px; height: 12px; border: solid #fff; border-width: 0 0 3px 3px; transform: translateY(-3px) rotate(-45deg); }
@@ -401,7 +415,7 @@ textarea.in { height: 100px; padding: 13px 16px; resize: vertical; line-height: 
         <button class="tab" role="tab" aria-selected="false" data-i="1"><h3><span>2</span>Pick your classes.</h3><p>Pick your major, then your classes. You'll see who can help with each one.</p></button>
         <button class="tab" role="tab" aria-selected="false" data-i="2"><h3><span>3</span>Book a time.</h3><p>Pick a day and a time. Meet in person or on Zoom.</p></button>
       </div>
-      <div class="shot"><div class="stage" aria-hidden="true">
+      <div class="shot"><div class="stage" aria-hidden="true" inert>
         <div class="prev on"><h4>Create your <em>account.</em></h4><p class="ps">We email you a code to confirm it’s you.</p>
           <div class="role"><button class="on">I'm a student</button><button>I'm a tutor</button></div>
           <div class="duo"><div><p class="fl">First name</p><p class="in">Sam</p></div><div><p class="fl">Last name</p><p class="in">Lee</p></div></div>
@@ -448,6 +462,22 @@ textarea.in { height: 100px; padding: 13px 16px; resize: vertical; line-height: 
 <footer><div class="wrap"><span>© 2026 TutorU</span><a href="privacy.html">Privacy</a></div></footer>
 
 <script src="https://cdn.jsdelivr.net/npm/motion@15.0.3/dist/motion.js"></script>
+<script>
+/* ---------- one press counts once ---------- */
+// A double-click, a shaky tap or a held Enter key: anything landing on the same spot within 0.4 seconds of the last press is that
+// same press, even if a different button (or the window's edge) is under it by then. Typing boxes are left alone. (Same rule in app/app.js.)
+// timeStamp is when the finger landed, not when a busy phone got round to it.
+(() => {
+  let last = { x: 0, y: 0, t: -1e9, key: '' };
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('input, textarea, select, label')) return;
+    const b = e.target.closest('button, a, summary'), byKey = !e.detail, now = e.timeStamp, key = byKey && b ? b.textContent + (b.dataset.v || '') : '';
+    const near = byKey ? key && key === last.key : !last.key && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 24, same = near && (now - last.t < 400 || e.detail > 1);
+    last = { x: e.clientX, y: e.clientY, t: now, key };
+    if (same) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
+})();
+</script>
 <script>
 (() => {
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -566,16 +596,18 @@ textarea.in { height: 100px; padding: 13px 16px; resize: vertical; line-height: 
   /* ---------- questions open and close smoothly ---------- */
   document.querySelectorAll('details').forEach((d) => {
     const s = d.querySelector('summary'), ans = d.querySelector('.ans');
+    let run = null, opening = d.open; // a new click takes over from the one still moving
     s.addEventListener('click', (e) => {
       if (reduce || !M) return;
       e.preventDefault();
-      if (d.open) {
-        M.animate(ans, { height: [ans.offsetHeight + 'px', '0px'], opacity: [1, 0] }, { duration: .35, ease: [0.22, 1, 0.36, 1] }).then(() => { d.open = false; ans.style.height = ''; ans.style.opacity = ''; });
-      } else {
-        d.open = true;
-        const h = ans.scrollHeight;
-        M.animate(ans, { height: ['0px', h + 'px'], opacity: [0, 1] }, { duration: .45, ease: [0.22, 1, 0.36, 1] }).then(() => { ans.style.height = ''; });
-      }
+      const from = d.open ? ans.offsetHeight : 0;
+      run && run.stop();
+      opening = !opening;
+      d.open = true;
+      ans.style.height = '';
+      const to = opening ? ans.scrollHeight : 0, want = opening;
+      const mine = run = M.animate(ans, { height: [from + 'px', to + 'px'], opacity: opening ? 1 : 0 }, { duration: opening ? .45 : .35, ease: [0.22, 1, 0.36, 1] });
+      mine.then(() => { if (run !== mine) return; run = null; d.open = want; ans.style.height = ''; ans.style.opacity = ''; });
     });
   });
 
@@ -595,9 +627,10 @@ textarea.in { height: 100px; padding: 13px 16px; resize: vertical; line-height: 
 <div class="auth" id="auth" role="dialog" aria-modal="true" aria-labelledby="authTitle"><div class="card" id="authCard"></div></div>
 
 <script src="app/config.js"></script>
+<script src="app/schools.js"></script>
 <script>
 /* ---------- Log in and Sign up, on the website ----------
-   Sign up: student or tutor, first and last name, school email and a password, then the 6-digit code we email (proves the email
+   Sign up: first their school (app/schools.js; owner, 2026-12-29), then student or tutor, first and last name, school email and a password, then the 6-digit code we email (proves the email
    is theirs; the password is saved only after that). Tutors then give their class, grade, price and a few lines about them (sent to
    Kieran for review). Log in: email and password. Forgot password: a code to the email, then a new password.
    Nothing is selected when the window opens, so Chrome only offers saved names and emails once you click a box.
@@ -606,9 +639,9 @@ textarea.in { height: 100px; padding: 13px 16px; resize: vertical; line-height: 
   const CFG = window.TUTORU_CONFIG || {};
   const LIVE = !!(CFG.supabaseUrl && CFG.supabaseKey && CFG.emailReady);
   const LEN = CFG.codeLength || 6, WAIT = 60, APP = 'app/', KEY = 'officehours-v1';
-  const RATES = [0, 10, 15, 20, 25, 30];
-  const A = { view: 'signup', mode: 'signup', role: 'student', first: '', last: '', email: '', pw: '', showPw: false, id: '', err: '', busy: false, sentAt: 0, testCode: '',
-    cid: '', grade: 'A', rate: 20, bio: '', find: '',
+  const RATES = [0, 10, 15, 20, 25, 30], MAX_RATE = 200; // whole dollars, up to what the database takes
+  const A = { view: 'school', mode: 'signup', school: null, later: '', sq: '', role: 'student', first: '', last: '', email: '', pw: '', showPw: false, id: '', err: '', busy: false, sentAt: 0, testCode: '',
+    cid: '', grade: 'A', rate: 20, own: '', bio: '', find: '',
     level: null, year: null, major: null, minor: undefined, classes: [], q: '' }; // setup after sign up (students)
   const box = document.getElementById('auth'), card = document.getElementById('authCard');
   const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -625,13 +658,6 @@ textarea.in { height: 100px; padding: 13px 16px; resize: vertical; line-height: 
     t.onload = go; t.onerror = () => no(new Error('reach'));
     document.head.append(t);
   });
-  // Ohio State emails for now: "buckeye.1", "buckeye.1@osu.edu" or "@buckeyemail.osu.edu"
-  const schoolEmail = (v) => {
-    v = v.trim().toLowerCase();
-    if (v && !v.includes('@')) v += '@osu.edu';
-    const m = v.match(/^([a-z][a-z-]*\.\d{1,5})@(osu\.edu|buckeyemail\.osu\.edu)$/);
-    return m ? { email: v, id: m[1] } : null;
-  };
   const why = (e) => {
     const m = String((e && e.message) || e);
     if (/invalid login credentials/i.test(m)) return 'That email or password is wrong. Try again, or tap Forgot password.';
@@ -644,6 +670,8 @@ textarea.in { height: 100px; padding: 13px 16px; resize: vertical; line-height: 
     if (/fetch|network|reach/i.test(m)) return "Couldn't connect. Check your internet and try again.";
     return m;
   };
+  // gives up on a connection that hangs, so no button is stuck on "Sending…" forever
+  const soon = (work) => Promise.race([work, new Promise((_, no) => setTimeout(() => no(new Error('network')), 20000))]);
   const waitLeft = () => Math.max(0, WAIT - Math.floor((Date.now() - A.sentAt) / 1000));
   setInterval(() => { const b = $('aResend'); if (b) { b.disabled = !!waitLeft(); b.textContent = waitLeft() ? `Resend code in ${waitLeft()}s` : 'Resend code'; } }, 1000);
 
@@ -652,7 +680,7 @@ textarea.in { height: 100px; padding: 13px 16px; resize: vertical; line-height: 
     <h2 id="authTitle">${title}</h2>${sub ? `<p class="sub">${sub}</p>` : ''}`;
   const err = () => `<p class="aerr" role="alert">${esc(A.err)}</p>`;
   const emailField = () => `<label class="fl" for="a_email">School email</label>
-    <input class="in" id="a_email" type="email" inputmode="email" placeholder="name.1@osu.edu" value="${esc(A.email)}" autocomplete="email" autocapitalize="off" spellcheck="false">`;
+    <input class="in" id="a_email" type="email" inputmode="email" placeholder="${A.mode === 'signup' && A.school ? SCHOOLS.get(A.school).example : 'you@school.edu'}" value="${esc(A.email)}" autocomplete="email" autocapitalize="off" spellcheck="false">`;
 
   const pwField = (label, auto, ph) => `<label class="fl" for="a_pw">${label}</label>
     <div class="pwbox"><input class="in" id="a_pw" type="${A.showPw ? 'text' : 'password'}" placeholder="${ph}" value="${esc(A.pw)}" autocomplete="${auto}" spellcheck="false">
@@ -746,16 +774,21 @@ textarea.in { height: 100px; padding: 13px 16px; resize: vertical; line-height: 
 
   // what the app reads: the same saved copy on this site, and the account's profile row (year, major, minor, classes)
   const stored = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
-  const saveSetup = async (final) => {
+  let line = Promise.resolve(); // saves go one after another, so an older answer never lands on top of a newer one
+  const saveSetup = (final) => {
     const s = stored();
     Object.assign(s, { year: A.year, major: A.major, minor: A.minor, classes: A.classes, tab: 'classes' });
     if (final) { s.term = termNow(); delete s.lastClasses; }
     localStorage.setItem(KEY, JSON.stringify(s));
-    if (!LIVE) return;
-    const c = await client(), { data } = await c.auth.getSession();
-    if (!data || !data.session) return;
-    const { error } = await c.from('profiles').update({ year: A.year || null, major: A.major || null, minor: A.minor || null, classes: A.classes }).eq('id', data.session.user.id);
-    if (error) throw error;
+    if (!LIVE) return Promise.resolve();
+    const row = { year: A.year || null, major: A.major || null, minor: A.minor || null, classes: A.classes.slice() };
+    const go = async () => {
+      const c = await client(), { data } = await c.auth.getSession();
+      if (!data || !data.session) return;
+      const { error } = await c.from('profiles').update(row).eq('id', data.session.user.id);
+      if (error) throw error;
+    };
+    return (line = line.then(() => soon(go()), () => soon(go())));
   };
   const needsSetup = (s) => !s.year || !s.major || s.minor === undefined || !(s.classes || []).length;
   const startSetup = (s) => {
@@ -764,7 +797,9 @@ textarea.in { height: 100px; padding: 13px 16px; resize: vertical; line-height: 
     A.view = !A.year ? 'level' : !A.major ? 'major' : A.minor === undefined ? 'minor' : 'classes';
     loadCourses();
   };
-  const go = (v) => { A.view = v; A.q = ''; A.err = ''; draw(); };
+  let nextStep; // the short pause that shows what was picked before the next question; only the last pick counts
+  const go = (v) => { clearTimeout(nextStep); A.view = v; A.q = ''; A.err = ''; draw(); };
+  const then = (fn, ms) => { clearTimeout(nextStep); nextStep = setTimeout(fn, ms); };
   const setYear = (y) => {
     const was = isGrad();
     A.year = y;
@@ -775,7 +810,7 @@ textarea.in { height: 100px; padding: 13px 16px; resize: vertical; line-height: 
   // after logging in: students who never finished setup do it here; everyone else goes to the app
   const afterLogin = async (user) => {
     let pr = {};
-    if (LIVE && user) { try { const { data } = await (await client()).from('profiles').select('role, year, major, minor, classes').eq('id', user.id).maybeSingle(); pr = data || {}; } catch { pr = {}; } }
+    if (LIVE && user) { try { const { data } = await soon(client().then((c) => c.from('profiles').select('role, year, major, minor, classes').eq('id', user.id).maybeSingle())); pr = data || {}; } catch { pr = {}; } }
     const role = pr.role || (user && user.user_metadata && user.user_metadata.role) || 'student';
     handOff(null);
     const s = stored();
@@ -788,11 +823,21 @@ textarea.in { height: 100px; padding: 13px 16px; resize: vertical; line-height: 
     location.href = APP;
   };
 
+  const schoolsHTML = () => SCHOOLS.search(A.sq).map((s) => `<button data-a="school" data-v="${esc(s.id || '')}" data-n="${esc(s.name)}"${s.id ? ' class="open"' : ''}><span>${esc(s.name)}</span>${s.id ? '<span class="ar2">→</span>' : '<small>Not yet</small>'}</button>`).join('')
+    || `<p>No school matches “${esc(A.sq)}”. It may not be on TutorU yet.</p>`;
+
   const VIEWS = {
+    school: () => `${head('Pick your <em>school.</em>', 'You’ll see TAs and tutors from your own school.')}
+      <label class="find"><input class="in" id="a_sq" type="search" placeholder="Search schools" value="${esc(A.sq)}" autocomplete="off" spellcheck="false" aria-label="Search schools"></label>
+      <div class="schools" id="aSchools">${schoolsHTML()}</div>
+      <p class="alt">Already have an account? <button data-a="mode" data-v="login">Log in</button></p>`,
+    later: () => `${head('Not there <em>yet.</em>', `TutorU isn’t open at <b>${esc(A.later)}</b> yet. We’re starting with ${SCHOOLS.names()}, and more colleges are coming soon.`)}
+      <button class="pill red go later" data-a="back" data-v="school">Pick a different school</button>`,
     signup: () => `${head('Create your <em>account.</em>', A.role === 'tutor' ? 'Then tell us the class you want to tutor.' : 'We email you a code to confirm it’s you.')}
+      <div class="picked sch"><span><b>${esc(SCHOOLS.get(A.school).name)}</b></span><button data-a="back" data-v="school">Change</button></div>
       <div class="role">${[['student', "I'm a student"], ['tutor', "I'm a tutor"]].map(([k, l]) => `<button class="${A.role === k ? 'on' : ''}" data-a="role" data-v="${k}">${l}</button>`).join('')}</div>
-      <div class="duo"><div><label class="fl" for="a_first">First name</label><input class="in" id="a_first" placeholder="First" value="${esc(A.first)}" autocomplete="given-name"></div>
-      <div><label class="fl" for="a_last">Last name</label><input class="in" id="a_last" placeholder="Last" value="${esc(A.last)}" autocomplete="family-name"></div></div>
+      <div class="duo"><div><label class="fl" for="a_first">First name</label><input class="in" id="a_first" maxlength="40" placeholder="First" value="${esc(A.first)}" autocomplete="given-name"></div>
+      <div><label class="fl" for="a_last">Last name</label><input class="in" id="a_last" maxlength="40" placeholder="Last" value="${esc(A.last)}" autocomplete="family-name"></div></div>
       ${emailField()}${pwField('Password', 'new-password', 'At least 8 characters')}${err()}
       <button class="pill red go" data-a="send" ${A.busy ? 'disabled' : ''}>${A.busy ? 'Sending…' : 'Email me a code'}</button>
       <p class="alt">Already have an account? <button data-a="mode" data-v="login">Log in</button></p>
@@ -819,7 +864,7 @@ textarea.in { height: 100px; padding: 13px 16px; resize: vertical; line-height: 
         ? `<div class="picked"><span><b>${esc(A.cid)}</b>${esc(title(A.cid))}</span><button data-a="unpick">Change</button></div>`
         : `<input class="in" id="a_find" placeholder="Search, like CHEM 1210 or Calculus" value="${esc(A.find)}" autocomplete="off"><div id="aHits"></div>`}
       <label class="fl">Your grade</label><div class="chips">${['A', 'A-'].map((g) => `<button class="${A.grade === g ? 'on' : ''}" data-a="grade" data-v="${g}">${g}</button>`).join('')}</div>
-      <label class="fl">Price per hour</label><div class="chips">${RATES.map((r) => `<button class="${A.rate === r ? 'on' : ''}" data-a="rate" data-v="${r}">${r ? '$' + r : 'Free'}</button>`).join('')}</div>
+      <label class="fl">Price per hour</label><div class="chips">${RATES.map((r) => `<button class="${A.own === '' && A.rate === r ? 'on' : ''}" data-a="rate" data-v="${r}">${r ? '$' + r : 'Free'}</button>`).join('')}<label class="own ${A.own === '' ? '' : 'on'}">$<input id="a_own" inputmode="numeric" maxlength="3" autocomplete="off" placeholder="Your own" aria-label="Your own price per hour, in dollars" value="${esc(A.own)}"></label></div>
       <label class="fl" for="a_bio">About you</label><textarea class="in" id="a_bio" maxlength="1000" placeholder="What you help with and how you teach it">${esc(A.bio)}</textarea>${err()}
       <button class="pill red go" data-a="apply" ${A.busy ? 'disabled' : ''}>${A.busy ? 'Sending…' : 'Send for review'}</button>`,
     // ---- after sign up: the same four questions as the app, as a wide website window ----
@@ -860,26 +905,48 @@ textarea.in { height: 100px; padding: 13px 16px; resize: vertical; line-height: 
     if (f && $(f) && matchMedia('(hover: hover)').matches) $(f).focus({ preventScroll: true });
     if (A.view === 'tutor' && !A.cid) hits();
   };
+  const viewOf = (mode) => (mode === 'signup' && !A.school ? 'school' : mode); // signing up starts with their school
+  // while the window is open, nothing behind it can be clicked or reached with the keyboard, and Back closes it
+  const behind = (on) => [...document.body.children].forEach((e) => { if (e !== box && e.tagName !== 'SCRIPT') e.inert = on; });
+  let step = false, stepBack = 0;
+  const show = () => {
+    draw();
+    document.documentElement.classList.add('locked');
+    box.classList.add('on');
+    behind(true);
+    if (!step) history.pushState({ auth: true }, '');
+    step = true;
+  };
   const open = (mode) => {
     shown = '';
+    // closed by accident while waiting for the code: carry on from there
+    if (!signedIn() && (A.view === 'newpw' || A.view === 'code') && Date.now() - A.sentAt < 6e5 && (mode === 'tutor') === (A.role === 'tutor')) return show();
     if (mode === 'classes') mode = 'signup'; // My classes: logged in goes straight there, anyone else signs up first
     if (signedIn()) {
       const s = stored();
       if (s.user.role === 'tutor' || !needsSetup(s)) return (location.href = mode === 'tutor' ? APP : APP + '#classes'); // My classes and Find my tutor open the Classes page
       startSetup(s);
     } else {
-      Object.assign(A, { view: mode, mode, role: 'student', err: '', pw: '', showPw: false });
-      if (mode === 'tutor') Object.assign(A, { view: 'signup', mode: 'signup', role: 'tutor' });
-      if (mode === 'setup') Object.assign(A, { view: 'signup', mode: 'signup' });
+      if (mode !== 'login') Object.assign(A, { role: mode === 'tutor' ? 'tutor' : 'student' });
+      mode = mode === 'login' ? 'login' : 'signup';
+      Object.assign(A, { view: viewOf(mode), mode, err: '', pw: '', showPw: false, sq: '' });
     }
-    draw();
-    document.documentElement.classList.add('locked');
-    box.classList.add('on');
+    show();
   };
-  const close = () => { keep(); box.classList.remove('on'); document.documentElement.classList.remove('locked'); topBar(); };
+  const close = () => {
+    if (!box.classList.contains('on')) return;
+    keep(); box.classList.remove('on'); document.documentElement.classList.remove('locked'); behind(false); topBar();
+    if (step) { step = false; stepBack = Date.now(); history.back(); }
+  };
+  addEventListener('popstate', (e) => { if (!(e.state && e.state.auth) && Date.now() - stepBack > 300 && box.classList.contains('on')) { step = false; close(); } });
+  // coming back to this page from the app: the browser may show it exactly as it was left, so put it in order
+  addEventListener('pageshow', (e) => { if (e.persisted) { A.busy = false; close(); topBar(); } });
   // already logged in: My classes is a plain link straight to the app
+  // and someone who already tutors isn't asked to become one (owner, 2026-12-29)
   const topBar = () => {
     if (!signedIn()) return;
+    const s = stored(), tutors = !!s.mine || s.user.role === 'tutor' || !!(s.tutor && s.tutor.status !== 'rejected');
+    document.querySelectorAll('[data-auth="tutor"]').forEach((a) => (a.hidden = tutors));
     const b = document.querySelector('.navbtns');
     // #classes: always the Classes page, whatever page was open in the app last (his ask 2026-12-29)
     b.innerHTML = '<a class="pill red" href="app/#classes">My classes<span class="ar">→</span></a>';
@@ -889,23 +956,28 @@ textarea.in { height: 100px; padding: 13px 16px; resize: vertical; line-height: 
   const handOff = (tutor) => localStorage.setItem(KEY, JSON.stringify({ user: { id: A.id, email: A.email, role: A.mode === 'signup' ? A.role : 'student', name: fullName(), verified: true }, tutor }));
 
   const ACT = {
-    close, mode: (d) => { keep(); A.mode = d.v; A.view = d.v; A.err = ''; A.pw = ''; A.showPw = false; draw(); },
+    close, mode: (d) => { keep(); A.mode = d.v; A.view = viewOf(d.v); A.err = ''; A.pw = ''; A.showPw = false; draw(); },
     back: (d) => { keep(); A.view = d.v; A.err = ''; draw(); },
     role: (d) => { keep(); A.role = d.v; A.err = ''; draw(); },
+    school(d) {
+      if (d.v && d.v !== A.school) A.email = ''; // an email from another school wouldn't work here
+      Object.assign(A, d.v ? { school: d.v, view: 'signup' } : { later: d.n, view: 'later' }, { err: '', sq: '' });
+      draw();
+    },
     async send() {
       if (A.busy) return;
       keep();
       if (A.mode === 'signup' && (!A.first.trim() || !A.last.trim())) { A.err = 'Add your first and last name.'; return draw(); }
-      const ok = schoolEmail(A.email);
-      if (!ok) { A.err = 'Use your Ohio State email, like name.1@osu.edu. More colleges are coming soon.'; return draw(); }
+      const ok = SCHOOLS.email(A.email, A.mode === 'signup' ? A.school : null);
+      if (!ok) { A.err = SCHOOLS.wrongEmail(A.mode === 'signup' ? A.school : null); return draw(); }
       if (A.mode === 'signup' && A.pw.length < 8) { A.err = 'Use at least 8 characters for your password.'; return draw(); }
-      Object.assign(A, ok, { busy: true, err: '' }); draw();
+      Object.assign(A, { email: ok.email, id: ok.id, busy: true, err: '' }); draw();
       try {
         if (LIVE) {
           const options = A.mode === 'signup'
             ? { shouldCreateUser: true, data: { role: A.role, first_name: A.first.trim(), last_name: A.last.trim(), name: fullName() } }
             : { shouldCreateUser: false }; // reset: only for an account that exists
-          const { error } = await (await client()).auth.signInWithOtp({ email: A.email, options });
+          const { error } = await soon(client().then((c) => c.auth.signInWithOtp({ email: A.email, options })));
           if (error) throw error;
         } else A.testCode = String(Math.floor(10 ** (LEN - 1) + Math.random() * 9 * 10 ** (LEN - 1)));
         Object.assign(A, { view: 'code', sentAt: Date.now(), busy: false });
@@ -920,13 +992,13 @@ textarea.in { height: 100px; padding: 13px 16px; resize: vertical; line-height: 
       A.busy = true; A.err = ''; draw();
       try {
         if (LIVE) {
-          const c = await client();
-          const { data, error } = await c.auth.verifyOtp({ email: A.email, token: code, type: 'email' });
+          const c = await soon(client());
+          const { data, error } = await soon(c.auth.verifyOtp({ email: A.email, token: code, type: 'email' }));
           if (error) throw error;
           const meta = (data && data.user && data.user.user_metadata) || {};
           // the email is theirs: now save their password (and name) on the account
           if (A.mode === 'signup') {
-            const { error: e2 } = await c.auth.updateUser({ password: A.pw, data: { first_name: A.first.trim(), last_name: A.last.trim(), name: fullName() } });
+            const { error: e2 } = await soon(c.auth.updateUser({ password: A.pw, data: { first_name: A.first.trim(), last_name: A.last.trim(), name: fullName() } }));
             if (e2 && !/different from the old password/i.test(e2.message)) throw e2;
           } else { A.first = meta.first_name || ''; A.last = meta.last_name || ''; }
         } else if (code !== A.testCode) throw new Error('invalid');
@@ -942,21 +1014,21 @@ textarea.in { height: 100px; padding: 13px 16px; resize: vertical; line-height: 
     async login() {
       if (A.busy) return;
       keep();
-      const ok = schoolEmail(A.email);
-      if (!ok) { A.err = 'Use your Ohio State email, like name.1@osu.edu.'; return draw(); }
+      const ok = SCHOOLS.email(A.email);
+      if (!ok) { A.err = SCHOOLS.wrongEmail(); return draw(); }
       if (!A.pw) { A.err = 'Type your password.'; return draw(); }
-      Object.assign(A, ok, { busy: true, err: '' }); draw();
+      Object.assign(A, { email: ok.email, id: ok.id, busy: true, err: '' }); draw();
       let user = null;
       try {
         if (LIVE) {
-          const { data, error } = await (await client()).auth.signInWithPassword({ email: A.email, password: A.pw });
+          const { data, error } = await soon(client().then((c) => c.auth.signInWithPassword({ email: A.email, password: A.pw })));
           if (error) throw error;
           user = data && data.user;
           const meta = (user && user.user_metadata) || {};
           A.first = meta.first_name || ''; A.last = meta.last_name || '';
         }
       } catch (e) { Object.assign(A, { busy: false, err: why(e) }); return draw(); }
-      A.pw = ''; A.busy = false;
+      A.pw = ''; // still busy until the next page opens, so Enter can't log in twice
       await afterLogin(user);
     },
     async savepw() {
@@ -966,33 +1038,34 @@ textarea.in { height: 100px; padding: 13px 16px; resize: vertical; line-height: 
       A.busy = true; A.err = ''; draw();
       let user = null;
       try {
-        if (LIVE) { const { data, error } = await (await client()).auth.updateUser({ password: A.pw }); if (error) throw error; user = data && data.user; }
+        if (LIVE) { const { data, error } = await soon(client().then((c) => c.auth.updateUser({ password: A.pw }))); if (error) throw error; user = data && data.user; }
       } catch (e) { Object.assign(A, { busy: false, err: why(e) }); return draw(); }
-      A.pw = ''; A.busy = false;
+      A.pw = '';
       await afterLogin(user);
     },
     unpick() { keep(); A.cid = ''; A.find = ''; draw(); },
     sback: (d) => go(d.v),
     level(d) {
+      clearTimeout(nextStep);
       A.level = d.v;
       draw();
-      if (d.v === 'g') setTimeout(() => setYear('g'), 220);
+      if (d.v === 'g') then(() => setYear('g'), 220);
     },
     year(d) {
       card.querySelectorAll('.yrs button').forEach((b) => b.classList.toggle('on', b.dataset.v === d.v));
-      setTimeout(() => setYear(d.v), 200);
+      then(() => setYear(d.v), 200);
     },
     area(d) { AREA[A.view + (isGrad() ? 'g' : 'u')] = d.v; A.q = ''; const q = $('a_q'); if (q) q.value = ''; relist(); },
     major(d) {
       A.major = d.v;
       relist(true); saveSetup().catch(() => {});
-      setTimeout(() => go('minor'), 200);
+      then(() => go('minor'), 200);
     },
     minor(d) {
       A.minor = d.v || null;
       if (d.v) relist(true); else draw();
       saveSetup().catch(() => {});
-      setTimeout(() => go('classes'), 200);
+      then(() => go('classes'), 200);
     },
     more(d) { OPENSEC.add(d.v); relist(true); },
     retry() { relist(true); loadCourses(); },
@@ -1013,15 +1086,16 @@ textarea.in { height: 100px; padding: 13px 16px; resize: vertical; line-height: 
     },
     pick(d) { keep(); A.cid = d.v; A.err = ''; draw('a_bio'); },
     grade(d) { keep(); A.grade = d.v; draw(); },
-    rate(d) { keep(); A.rate = +d.v; draw(); },
+    rate(d) { keep(); A.rate = +d.v; A.own = ''; draw(); },
     async apply() {
       if (A.busy) return;
       keep();
       if (!A.cid) { A.err = 'Pick the class you want to tutor.'; return draw(); }
+      if (+A.own > MAX_RATE) { A.err = `The most you can charge is $${MAX_RATE} an hour.`; return draw(); }
       A.busy = true; A.err = ''; draw();
       try {
         if (LIVE) {
-          const { error } = await (await client()).from('tutor_applications').insert({ course: A.cid, grade: A.grade, rate: A.rate, bio: A.bio.trim() || null, name: fullName() || null });
+          const { error } = await soon(client().then((c) => c.from('tutor_applications').insert({ course: A.cid, grade: A.grade, rate: A.own === '' ? A.rate : +A.own, bio: A.bio.trim() || null, name: fullName().slice(0, 60) || null })));
           if (error) throw error;
         }
       } catch (e) { Object.assign(A, { busy: false, err: why(e) }); return draw(); }
@@ -1062,12 +1136,22 @@ textarea.in { height: 100px; padding: 13px 16px; resize: vertical; line-height: 
     el.innerHTML = `<div class="hits">${list.length ? list.map((c) => `<button data-a="pick" data-v="${esc(c)}"><b>${esc(c)}</b>${esc(courses[c])}</button>`).join('') : `<p>${Object.keys(courses || {}).length ? `No class matches “${esc(A.find)}”.` : 'Loading classes…'}</p>`}</div>`;
   };
 
-  card.addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (b && ACT[b.dataset.a]) { e.preventDefault(); ACT[b.dataset.a](b.dataset); } });
-  box.addEventListener('click', (e) => { if (e.target === box) close(); });
+  card.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-a]');
+    if (!b || !ACT[b.dataset.a]) return;
+    e.preventDefault();
+    if (A.busy && b.dataset.a !== 'close') return; // still sending: Back or a switch now would mix up the two steps
+    ACT[b.dataset.a](b.dataset);
+  });
+  // closes only when the press both starts and ends outside, so selecting text and letting go out there keeps it open
+  let downOn = null;
+  box.addEventListener('pointerdown', (e) => { downOn = e.target; });
+  box.addEventListener('click', (e) => { if (e.target === box && downOn === box) close(); });
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && box.classList.contains('on')) close(); });
   card.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter' || e.target.tagName === 'TEXTAREA') return;
     const id = e.target.id;
+    if (id === 'a_sq') { const l = SCHOOLS.search(A.sq); if (A.sq.trim() && l.length === 1) $('aSchools').firstElementChild.click(); return; }
     if (id === 'a_first') return $('a_last').focus();
     if (id === 'a_last') return $('a_email').focus();
     if (id === 'a_email') return A.view === 'signup' || A.view === 'login' ? $('a_pw').focus() : ACT.send();
@@ -1076,6 +1160,13 @@ textarea.in { height: 100px; padding: 13px 16px; resize: vertical; line-height: 
   });
   card.addEventListener('input', (e) => {
     if (e.target.id === 'a_code') { e.target.value = e.target.value.replace(/\D/g, '').slice(0, LEN); if (e.target.value.length === LEN) ACT.verify(); }
+    if (e.target.id === 'a_sq') { A.sq = e.target.value; const l = $('aSchools'); l.innerHTML = schoolsHTML(); l.scrollTop = 0; }
+    if (e.target.id === 'a_own') {
+      const own = (e.target.value = e.target.value.replace(/\D/g, '').replace(/^0+(?=\d)/, ''));
+      A.own = own;
+      e.target.closest('.chips').querySelectorAll('button').forEach((b) => b.classList.toggle('on', own === '' && +b.dataset.v === A.rate));
+      e.target.parentElement.classList.toggle('on', own !== '');
+    }
     if (e.target.id === 'a_find') { A.find = e.target.value; hits(); }
     if (e.target.id === 'a_q') { A.q = e.target.value; relist(); }
   });

@@ -12,8 +12,16 @@ try {
 } catch {
   S = fresh();
 }
+// the copy on this device; a full or blocked storage never stops a button from working
+const keepCopy = () => {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(S));
+  } catch (e) {
+    console.error(e);
+  }
+};
 const save = () => {
-  localStorage.setItem(KEY, JSON.stringify(S));
+  keepCopy();
   if (typeof DB !== 'undefined') {
     DB.edits++;
     DB.syncProfile();
@@ -21,28 +29,6 @@ const save = () => {
 };
 
 /* ---------- courses ---------- */
-const DEPT_COLOR = {
-  BUSFIN: '#BB0000',
-  ACCTMIS: '#0A64D6',
-  BUSOBA: '#1E8E3E',
-  ECON: '#E8710A',
-  BUSML: '#7B3FBF',
-  MATH: '#0F8C8C',
-  CHEM: '#C2185B',
-  CSE: '#3949AB',
-  STAT: '#558B2F',
-  PSYCH: '#6D4C41',
-  PHYSICS: '#455A64',
-  BUSMHR: '#B8860B',
-  BIOLOGY: '#2E7D32',
-  ENGLISH: '#5E35B1',
-  COMM: '#00838F',
-  POLITSC: '#283593',
-  ECE: '#AD1457',
-  ME: '#EF6C00',
-  NURSING: '#00897B',
-};
-const PALETTE = ['#BB0000', '#0A64D6', '#1E8E3E', '#E8710A', '#7B3FBF', '#0F8C8C', '#C2185B', '#3949AB', '#558B2F', '#B8860B', '#6D4C41', '#455A64'];
 const SHORT = {
   BUSFIN: 'FIN',
   ACCTMIS: 'ACC',
@@ -80,9 +66,36 @@ const course = (code) => {
     title: TITLES[code] || code,
     dept,
     short: SHORT[dept] || dept.slice(0, 3),
-    color: DEPT_COLOR[dept] || PALETTE[hashStr(dept) % PALETTE.length],
   };
 };
+// The part of a class's name that is only its own (owner, 2026-12-29): "Introduction to Operations Management: Improving
+// Competitiveness in Organizations" is "Improving Competitiveness in Organizations". The class's own page shows the full name.
+const LEAD_IN = /^(introduction|intro|principles|foundations|fundamentals|elements|survey) (to|of|in) (the )?/i;
+const splitTitle = (t) => {
+  const m = t.match(/^(.+?)(?:: | - )(.+)$/);
+  return m ? [m[1], m[2]] : [t, ''];
+};
+let SHORT_NAMES = null;
+function shortNames() {
+  const heads = {},
+    out = {},
+    used = {};
+  for (const t of new Set(Object.values(TITLES))) {
+    const [head, own] = splitTitle(t);
+    if (own) heads[head] = (heads[head] || 0) + 1;
+  }
+  for (const [code, t] of Object.entries(TITLES)) {
+    const [head, own] = splitTitle(t);
+    let n = own.length > 5 && (heads[head] > 1 || LEAD_IN.test(head)) ? own : t;
+    n = n.replace(LEAD_IN, '');
+    out[code] = n = n[0].toUpperCase() + n.slice(1);
+    (used[code.split(' ')[0] + n] ||= new Set()).add(t);
+  }
+  // two different classes in one department never end up with the same name
+  for (const code in out) if (used[code.split(' ')[0] + out[code]].size > 1) out[code] = TITLES[code];
+  return out;
+}
+const shortName = (code) => (SHORT_NAMES ||= shortNames())[code] || TITLES[code] || code;
 const num = (code) => parseFloat((code.split(' ')[1] || '0').replace(/[^\d.]/g, '')) || 0;
 const byNum = (a, b) => num(a) - num(b) || a.localeCompare(b);
 
@@ -93,6 +106,7 @@ let DB_HELPERS = null; // TAs and tutors from Supabase once signed in for real; 
 const SAMPLES = (window.TUTORU_CONFIG || {}).emailReady === false;
 const allTAs = () => DB_HELPERS || (SAMPLES ? HAND_TAS : []);
 function tasFor(code) {
+  if (DB_HELPERS) LISTS.want(code); // shows what's here now; a missing or old list is fetched and drawn when it comes
   const hand = allTAs().filter((t) => t.courses.includes(code) && t.id !== S.mine);
   const list = hand.length || DB_HELPERS || !SAMPLES ? hand : generatedTAs(code, course(code).title);
   list.forEach((t) => {
@@ -114,16 +128,32 @@ const $app = document.getElementById('app'),
 const wide = matchMedia('(min-width: 820px)'); // on a computer the tabs sit in a bar at the top
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const ic = (n, cls = '') => `<i data-lucide="${n}" class="ic ${cls}"></i>`;
-const icons = () => window.lucide && lucide.createIcons();
-const AVC = ['#8C6B5D', '#5D7A8C', '#6B8C5D', '#8C5D78', '#5F5D8C', '#8C7C5D', '#5D8C86'];
-const avColor = (n) => AVC[[...n].reduce((a, c) => a + c.charCodeAt(0), 0) % AVC.length];
+// a new page is built before it is on screen, so its icons are drawn inside it, not looked up in the document
+const icons = (root = document) => window.lucide && lucide.createIcons({ root });
 const initials = (n) =>
   esc(n)
     .split(' ')
     .map((w) => w[0])
     .join('')
     .slice(0, 2);
-const av = (t, s = 44) => `<span class="av" style="--s:${s}px;background:${avColor(t.name)}">${initials(t.name)}</span>`;
+const av = (t, s = 44) => `<span class="av" style="--s:${s}px">${initials(t.name)}</span>`;
+// a class is shown by its real number, set like the call number on a library book: subject on top, number under it
+const callNo = (code) => {
+  const [dept, n = ''] = code.split(' ');
+  return `<span class="cn"><small>${esc(dept)}</small> <b>${esc(n)}</b></span>`;
+};
+// a tear-off calendar date: Wed / 30 / Dec
+const dateBox = (at) => {
+  const d = new Date(at);
+  return `<span class="dt"><small>${DAYS[d.getDay()]}</small> <b>${d.getDate()}</b> <small>${MONTHS[d.getMonth()]}</small></span>`;
+};
+const clock = (at) => new Date(at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+const daysAgo = (at) => Math.round((dayStart(0) - new Date(at).setHours(0, 0, 0, 0)) / 864e5);
+const dayName = (at) => {
+  const n = daysAgo(at),
+    d = new Date(at);
+  return n === 0 ? 'Today' : n === 1 ? 'Yesterday' : n < 7 ? DAYS[d.getDay()] : `${MONTHS[d.getMonth()]} ${d.getDate()}`;
+};
 const first = (t) => t.name.split(' ')[0];
 const price = (t) => (t.rate ? `$${t.rate}/hr` : 'Free');
 const roleLine = (t, code) =>
@@ -160,6 +190,15 @@ function slots(range) {
   return out;
 }
 const dateLong = (d) => `${DAYS[d.getDay()]}, ${MONTHS[d.getMonth()]} ${d.getDate()}`;
+
+// gives up on a connection that hangs, so no button is stuck on "Sending..." forever
+const soon = (work, secs = 20) => Promise.race([work, new Promise((_, no) => setTimeout(() => no(new Error('network')), secs * 1000))]);
+// saves that touch the same thing go one after another, in the order they were tapped
+let LINE = Promise.resolve();
+const inOrder = (go) => {
+  const next = () => soon(go()); // one that hangs never holds up the ones behind it
+  return (LINE = LINE.then(next, next));
+};
 
 /* ---------- free times: students ask for one, the TA or tutor accepts it ---------- */
 const TAKEN = new Set(); // "helperId|time" already asked for by any student (from the database)
@@ -208,11 +247,6 @@ const STUDY_YEARS = [
   ['g', 'Grad student', "Master's, PhD or professional school"],
 ];
 const yearName = () => (STUDY_YEARS.find((y) => y[0] === S.year) || [])[1];
-// Undergrad or grad, declared on the year step before the year itself (owner, 2026-12-17). Until a year is picked,
-// LEVEL holds the side tapped; after that it follows the saved year.
-let LEVEL = null;
-const levelPick = () => LEVEL || (S.year ? (S.year === 'g' ? 'g' : 'u') : null);
-const levelName = () => (!S.year ? '' : S.year === 'g' ? 'Grad student' : `Undergrad · ${yearName()}`);
 const isGrad = () => S.year === 'g';
 const programList = () => (isGrad() ? CAT.gradPrograms || [] : CAT.majors);
 const minorList = () => (isGrad() ? CAT.gradMinors || [] : CAT.minors);
@@ -266,27 +300,47 @@ function make(fn, args = []) {
   return el;
 }
 function draw(el) {
-  const st = el.scrollTop;
+  const st = el.scrollTop,
+    inner = el.querySelector('.fill, .tiles.areas')?.scrollTop, // setup lists scroll inside their card
+    side = el.querySelector('.chatlist')?.scrollTop, // the list of chats beside a chat scrolls by itself
+    lists = [...el.querySelectorAll('.scrolls')].map((x) => x.scrollTop); // and so do the lists on Messages and of sessions
   // a redraw (a new message, a refresh) never wipes what someone is typing
-  const box = el.querySelector('.composer input, [data-input]'),
+  const box = el.querySelector('.composer input, [data-input], [data-own]:focus'),
     kept = box && { v: box.value, on: document.activeElement === box };
   el.innerHTML = el._fn(...el._args);
-  icons();
+  // a page sits straight on the screen, and the class wall fades into it at the top (owner, 2026-12-29: no "bubbles");
+  // setup and sign-up are the same without the menu, a chat stays plain
+  const glass = !el.querySelector('.onboard, .chat, .a-bar');
+  el.classList.toggle('glass', glass);
+  if (glass) {
+    const pane = document.createElement('div');
+    pane.className = 'pane';
+    pane.append(...[...el.childNodes].filter((n) => !(n.matches && n.matches('.mbrand, .nav, .actionbar, .bottom-cta'))));
+    el.insertBefore(pane, el.querySelector(':scope > .actionbar, :scope > .bottom-cta'));
+  }
+  icons(el);
   el.scrollTop = st;
-  const now = kept && el.querySelector('.composer input, [data-input]');
-  if (now && kept.v) {
+  if (inner) (el.querySelector('.fill, .tiles.areas') || {}).scrollTop = inner;
+  if (side) (el.querySelector('.chatlist') || {}).scrollTop = side;
+  el.querySelectorAll('.scrolls').forEach((x, i) => (x.scrollTop = lists[i] || 0));
+  const now = kept && el.querySelector('.composer input, [data-input], [data-own]');
+  if (now && (kept.v || now.dataset.own)) {
     now.value = kept.v;
-    if (now.dataset.input) now.dispatchEvent(new Event('input', { bubbles: true }));
+    if (now.dataset.input || now.dataset.own) now.dispatchEvent(new Event('input', { bubbles: true }));
   }
   if (now && kept.on) now.focus({ preventScroll: true });
 }
 function syncChrome() {
   const top = cur();
   if (!top) return;
-  const setup = !S.user || (tutorView() ? !S.mine : !S.classes.length) || !!top.querySelector('.onboard');
+  icons(); // a new page is drawn before it's on screen, so its icons are put in here
+  const setup = !S.user || (tutorView() && !S.mine) || !!top.querySelector('.onboard');
   $app.classList.toggle('setup', setup); // signing in or setting up: no tabs at all
   $app.classList.toggle('notabs', setup || !!top.querySelector('.chat'));
-  if (typeof WALL !== 'undefined') WALL.set(stack[0]._fn === home, top._fn === home && !sheetEl); // only decoration: the app works without it
+  // only decoration: the app works without it. It drifts on the main pages and in setup, and holds still under anything else.
+  if (typeof WALL !== 'undefined') WALL.set(true, !sheetEl && !top.querySelector('.chat') && (stack.length === 1 || !!top.querySelector('.onboard')));
+  $app.classList.toggle('flat', !top.querySelector('.chat')); // the wall only shows at the top corner
+  $app.classList.toggle('down', top.scrollTop > 8); // and goes once the page is scrolled under it
   document.getElementById('topcover').classList.toggle('on', !top.classList.contains('pushed') && top.scrollTop > 8);
   drawTabs();
   askRating();
@@ -309,18 +363,24 @@ function push(fn, ...args) {
   stack.push(el);
   el.getBoundingClientRect();
   el.classList.remove('off-right');
-  prev && prev.classList.add('behind');
+  if (prev) {
+    prev.classList.add('behind');
+    prev.inert = true; // a covered page takes no clicks
+  }
   if (el.querySelector('.chat')) el.scrollTop = 1e6;
   history.pushState({ depth: stack.length - 1 }, '');
   syncChrome();
 }
 // one screen takes the place of another; the browser's back button still goes to the one underneath
 function swap(fn, ...args) {
-  const el = make(fn, args);
+  const el = make(fn, args),
+    side = cur().querySelector('.chatlist')?.scrollTop;
   el.classList.add('pushed');
   stack.pop().remove();
   $stack.append(el);
   stack.push(el);
+  if (el.querySelector('.chat')) el.scrollTop = 1e6;
+  if (side) (el.querySelector('.chatlist') || {}).scrollTop = side;
   syncChrome();
 }
 function pop(fromBrowser) {
@@ -328,6 +388,8 @@ function pop(fromBrowser) {
   if (fromBrowser !== true) history.back();
   const el = stack.pop(),
     under = cur();
+  el.inert = true; // the page on its way out takes no more clicks
+  under.inert = false;
   draw(under); // it may have changed while covered (a message sent from the chat on top)
   el.style.transition = '';
   under.style.transition = '';
@@ -341,13 +403,28 @@ function pop(fromBrowser) {
   setTimeout(() => el.remove(), 520);
   syncChrome();
 }
+// Year, major and minor can be several pages deep when opened from Profile: this goes straight back to it.
+function popAll() {
+  if (stack.length < 3) return pop();
+  history.go(1 - stack.length);
+  stack.splice(1, stack.length - 2).forEach((s) => s.remove());
+  pop(true);
+}
 // The browser's (or Android's) back button does the same as the app's: closes the sheet, then goes back a screen.
 window.addEventListener('popstate', (e) => {
   const depth = (e.state && e.state.depth) || 0;
+  if (sheetEl && depth === stack.length - 1 && !(e.state && e.state.sheet) && Date.now() - sheetBack > 300) {
+    if (sheetHeld) return history.pushState({ depth, sheet: true }, '');
+    sheetStep = false;
+    return closeSheet();
+  }
   if (depth < stack.length - 1) {
     if (sheetEl) {
-      ACT.closeSheet();
-      return history.pushState({ depth: stack.length - 1 }, '');
+      if (!sheetHeld) {
+        sheetStep = false;
+        closeSheet();
+      }
+      return history.pushState({ depth: stack.length - 1, sheet: !!sheetEl }, '');
     }
     while (stack.length - 1 > depth) pop(true);
   }
@@ -360,11 +437,11 @@ function changed() {
 function redrawTop() {
   draw(cur());
   syncChrome();
+  keepSession();
 }
 
 const TABS = [
   ['classes', 'book-open', 'Classes'],
-  ['sessions', 'calendar', 'Sessions'],
   ['messages', 'message-circle', 'Messages'],
   ['profile', 'user-round', 'Profile'],
 ];
@@ -376,18 +453,20 @@ const TTABS = [
 ];
 // tutor view: an approved TA/tutor, or someone who signed up as a tutor, unless they switched to student
 const tutorView = () => !!S.user && S.mode !== 'student' && (!!S.mine || S.user.role === 'tutor');
+let tabsDrawn = '';
 function drawTabs() {
   const tv = tutorView();
   const unread = Object.values(tv ? S.tthreads : S.threads).filter((t) => t.unread).length,
-    live = S.sessions.filter((s) => !isPast(s) && ['pending', 'booked'].includes(sesStatus(s))).length,
     asks = S.reqs.filter((r) => r.status === 'pending' && r.at > Date.now()).length;
   const dot = (k) =>
-    (k === 'messages' || k === 'tmsgs') && unread ? unread : k === 'sessions' && live ? live : k === 'today' && asks ? asks : 0;
+    (k === 'messages' || k === 'tmsgs') && unread ? unread : k === 'today' && asks ? asks : 0;
   // the logo shows on a computer and always goes to the website's home page
   const logo = `<a class="brand" href="../" aria-label="TutorU home page"><img class="tu" src="icons/tu.svg" alt=""><img class="word" src="icons/wordmark.svg" alt=""></a>`;
-  document.getElementById('tabbar').innerHTML = logo + (tv ? TTABS : TABS)
+  const html = logo + (tv ? TTABS : TABS)
     .map(([k, i, l]) => `<button class="t-${k} ${S.tab === k ? 'on' : ''}" ${S.tab === k ? 'aria-current="page"' : ''} data-act="tab" data-k="${k}">${ic(i)}<span>${l}</span>${dot(k) ? `<span class="dot">${dot(k)}</span>` : ''}</button>`)
     .join('');
+  if (html === tabsDrawn) return; // redrawing the same tabs under someone's finger would lose their tap
+  document.getElementById('tabbar').innerHTML = tabsDrawn = html;
   icons();
 }
 // on a computer the bar opens while a mouse is over it or the keyboard is in it; a tap on a tablet doesn't leave it open
@@ -398,7 +477,7 @@ function drawTabs() {
   bar.addEventListener('focusin', (e) => e.target.matches(':focus-visible') && bar.classList.add('wide'));
   bar.addEventListener('focusout', (e) => !bar.contains(e.relatedTarget) && !bar.matches(':hover') && bar.classList.remove('wide'));
 }
-const ROOTS = { classes: home, sessions: studentSessions, messages: inbox, profile, today: todayScreen, tmsgs: tInbox, listing };
+const ROOTS = { classes: home, messages: inbox, profile, today: todayScreen, tmsgs: tInbox, listing };
 // Ohio State semester for a date (roughly: Spring starts after autumn finals, Summer mid-May, Autumn mid-August).
 function termNow(d = new Date()) {
   const y = d.getFullYear(),
@@ -428,15 +507,17 @@ function start() {
     return setRoot(ROOTS[S.tab]);
   }
   if (!TABS.some((t) => t[0] === S.tab)) S.tab = 'classes';
-  if (!S.year) setRoot(yearStep, [false]);
-  else if (!S.major || !majorObj()) {
-    setRoot(yearStep, [false]);
+  const unsure = !S.year || !S.major || !majorObj() || S.minor === undefined,
+    setup = unsure || !S.classes.length;
+  if (setup && (unsure || !S.lastClasses)) {
+    setRoot(levelStep, [false]);
+    if (!S.year) return;
+    if (!isGrad()) push(yearStep, false);
     push(majorStep, false);
-  } else if (S.minor === undefined) {
-    setRoot(yearStep, [false]);
-    push(majorStep, false);
+    if (!S.major || !majorObj()) return;
     push(minorStep, false);
-  } else if (!S.classes.length) setRoot(classesStep, [false]);
+    if (S.minor !== undefined) push(classesStep, false);
+  } else if (setup) setRoot(classesStep, [false]);
   else setRoot(ROOTS[S.tab] || home);
 }
 const nav = (back, title) =>
@@ -449,8 +530,8 @@ const offlineScreen = () => `<div class="onboard"><div class="empty">${ic('wifi-
 /* ---------- shared pieces ---------- */
 function classRow(code) {
   const c = course(code),
-    n = tasFor(code).length;
-  return `<button class="row has-sq" data-act="openClass" data-id="${code}"><span class="sq" style="background:${c.color}">${c.short}</span><span class="rt"><b>${c.code}</b><span>${esc(c.title)}</span></span><span class="meta">${n ? plural(n, 'person') : 'No one yet'}</span>${ic('chevron-right', 'chev')}</button>`;
+    n = LISTS.count(code);
+  return `<button class="row has-sq" data-act="openClass" data-id="${code}">${callNo(code)}<span class="rt"><b class="two">${esc(shortName(c.code))}</b><span>${n ? plural(n, 'person') : 'No one yet'}</span></span>${ic('chevron-right', 'chev')}</button>`;
 }
 function taRow(t, code, rank) {
   return `<button class="row has-av" data-act="openTA" data-id="${t.id}" data-cid="${code || t.courses[0]}">${rank ? `<span class="a-rank">${rank}</span>` : ''}${av(t)}<span class="rt"><b>${t.name}${t.kind === 'ta' ? ic('badge-check') : ''}</b><span>${roleLine(t, code)}</span><span class="next">${ic('clock')} ${openLine(t)}</span></span><span class="rating">${t.reviews ? ic('star') + t.rating.toFixed(1) : 'New'}</span></button>`;
@@ -488,21 +569,22 @@ const myTAs = () => {
 };
 
 /* ---------- onboarding ---------- */
-/* ---------- email sign-in (students and tutors confirm an Ohio State email) ---------- */
+/* ---------- email sign-in (students and tutors pick their school, then confirm its email) ---------- */
 const CFG = window.TUTORU_CONFIG || {};
 const LIVE = !!(CFG.supabaseUrl && CFG.supabaseKey && CFG.emailReady);
 const CODE_LEN = CFG.codeLength || 6;
 const RESEND_WAIT = 60;
 // Same accounts as the website. mode: 'welcome' (Sign up / Log in buttons), 'signup' (name, school email, password, then a code),
 // 'login' (email + password) or 'reset' (a code, then a new password). step: 'email', 'code' or 'newpw'.
-const AUTH = { mode: 'welcome', step: 'email', role: 'student', first: '', last: '', email: '', pw: '', showPw: false, id: '', sentAt: 0, busy: false, err: '', testCode: '' };
+// Signing up starts with their school (schools.js; owner, 2026-12-29); later: the one they picked that isn't open yet.
+const AUTH = { mode: 'welcome', step: 'email', school: null, later: '', role: 'student', asked: false, first: '', last: '', email: '', pw: '', showPw: false, id: '', sentAt: 0, busy: false, err: '', testCode: '' };
 const fullName = () => `${AUTH.first.trim()} ${AUTH.last.trim()}`.trim();
 // The website's Log in and Sign up buttons open app/#login and app/#signup (#tutor = sign up as a tutor).
 function authFromLink() {
   const h = location.hash.slice(1);
   if (!['login', 'signup', 'tutor'].includes(h)) return;
   AUTH.mode = h === 'login' ? 'login' : 'signup';
-  if (h === 'tutor') AUTH.role = 'tutor';
+  if (h === 'tutor') Object.assign(AUTH, { role: 'tutor', asked: true });
   history.replaceState(null, '', location.pathname + location.search);
 }
 // The website's My classes button opens app/#classes: always the Classes page, never the page that was open last.
@@ -534,13 +616,6 @@ function sbClient() {
     tag.onerror = () => no(new Error("Couldn't reach the sign-in service. Check your connection and try again."));
     document.head.append(tag);
   });
-}
-// Accepts "buckeye.1", "buckeye.1@osu.edu" or "buckeye.1@buckeyemail.osu.edu".
-function osuEmail(v) {
-  v = v.trim().toLowerCase();
-  if (v && !v.includes('@')) v += '@osu.edu';
-  const m = v.match(/^([a-z][a-z-]*\.\d{1,5})@(osu\.edu|buckeyemail\.osu\.edu)$/);
-  return m ? { email: v, id: m[1] } : null;
 }
 function authError(e) {
   const m = String((e && e.message) || e);
@@ -606,64 +681,75 @@ function signin() {
   if (AUTH.step === 'code') return codeStep();
   if (AUTH.step === 'newpw') return newpwStep();
   if (AUTH.mode === 'reset') return resetStep();
-  if (AUTH.mode === 'signup') return signupStep();
+  if (AUTH.mode === 'signup') return AUTH.later ? laterStep() : !AUTH.school ? schoolStep() : AUTH.asked ? signupStep() : roleStep();
   if (AUTH.mode === 'login') return loginStep();
-  return `<div class="signin onboard">
-    <div>
+  return `<div class="onboard welcome">
+    <div class="card">
       <img class="app-logo" src="icons/logo.svg" alt="TutorU">
-      <h1>Find a tutor for any class.</h1>
-      <p class="lede">Every TA and tutor for your classes, in one place.</p>
-      <div class="steps">
-        <div><span class="n">1</span><p><b>Sign up with your school email</b><span>We email you a code, so only real students and tutors get in.</span></p></div>
-        <div><span class="n">2</span><p><b>Add your classes</b><span>We bring up the TAs and tutors for each one.</span></p></div>
-        <div><span class="n">3</span><p><b>Book a time</b><span>Free office hours or a paid tutor.</span></p></div>
-      </div>
-    </div>
-    <div class="authbtns">
+      <h1>Every class has someone who <em>already aced it.</em></h1>
+      <p class="lede">Find a TA or tutor for any class you’re taking.</p>
       <button class="btn primary block" data-act="authMode" data-m="signup">Sign up</button>
       <button class="btn secondary block" data-act="authMode" data-m="login">Log in</button>
     </div>
   </div>`;
 }
-const authNav = (to = 'welcome') => `<div class="nav"><button class="back" data-act="authMode" data-m="${to}">${ic('chevron-left')}<span>Back</span></button><span class="nav-title"></span><span></span></div>`;
+// The top of every sign-up and setup page: back, and how far along they are (no bar when it's opened from Profile).
+const setNav = (act, x = '', at = 0) =>
+  `<div class="setnav"><button class="round" data-act="${act}" ${x} aria-label="Back">${ic('chevron-left')}</button>${at ? `<span class="prog" role="progressbar" aria-label="Setup" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${at}"><i style="width:${at}%"></i></span>` : ''}</div>`;
+const authNav = (to = 'welcome', at) => setNav('authMode', `data-m="${to}"`, at);
+// One question, one page: the choices are tiles from the class wall and share the whole page between them.
+const TONES = ['kr', 'kb', 'kg', 'ky', 'kk', 'kw'];
+const tile = (act, v, label, on, i, fromProfile, sub = '') =>
+  `<button class="face ${TONES[i % 6]} ${on ? 'on' : ''}" data-act="${act}" data-v="${esc(v)}" data-f="${fromProfile ? 1 : ''}">${on ? ic('check', 'chk') : ''}<b>${esc(label)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}</button>`;
+const setPage = (navHTML, title, body, cls = '') => `<div class="onboard setpage ${cls}">${navHTML}<div class="card"><h1>${title}</h1>${body}</div></div>`;
+const schoolRows = (q = '') =>
+  SCHOOLS.search(q)
+    .map((s) => `<button class="row school ${s.id ? 'open' : ''}" data-act="pickSchool" data-id="${s.id || ''}" data-n="${esc(s.name)}"><span class="rt"><b>${esc(s.name)}</b></span>${s.id ? ic('chevron-right', 'chev') : '<span class="v">Not yet</span>'}</button>`)
+    .join('') || `<div class="empty">No school matches “${esc(q)}”. It may not be on TutorU yet.</div>`;
+const schoolStep = () =>
+  setPage(
+    authNav('welcome', 10),
+    'Pick your school.',
+    `<label class="searchbar">${ic('search')}<input type="search" data-input="school" placeholder="Search schools" autocomplete="off" aria-label="Search schools"></label>
+      <div class="group js-schools fill">${schoolRows()}</div>`,
+  );
+const laterStep = () =>
+  setPage(
+    setNav('changeSchool'),
+    'Not there yet.',
+    `<p class="lede">TutorU isn’t open at <b>${esc(AUTH.later)}</b> yet. We’re starting with ${SCHOOLS.names()}, and more colleges are coming soon.</p>
+      <button class="btn primary block" data-act="changeSchool">Pick a different school</button>`,
+    'form',
+  );
+const roleStep = () =>
+  setPage(
+    setNav('changeSchool', '', 20),
+    'Which are you?',
+    `<div class="tiles two">${tile('pickRole', 'student', 'I’m a student', false, 0, 0, 'Find help with a class')}${tile('pickRole', 'tutor', 'I’m a tutor', false, 1, 0, 'Help other students')}</div>`,
+  );
 function signupStep() {
-  const tutor = AUTH.role === 'tutor';
-  return `${authNav()}<div class="signin onboard form">
-    <div>
-      <h1>Create your account.</h1>
-      <p class="lede">${tutor ? 'Next you tell us the class you want to tutor.' : 'We email you a code to confirm it’s you.'}</p>
-    </div>
-    <div class="authform">
-      <div class="seg role">${[
-        ['student', "I'm a student"],
-        ['tutor', "I'm a tutor"],
-      ]
-        .map(([k, l]) => `<button class="${AUTH.role === k ? 'on' : ''}" data-act="pickRole" data-r="${k}">${l}</button>`)
-        .join('')}</div>
-      <div class="namepair">
+  return setPage(
+    setNav('changeRole', '', 30),
+    'Create your account.',
+    `<div class="namepair">
         <div><label class="fld-label" for="first">First name</label>
-        <input id="first" class="fld" placeholder="Brutus" value="${esc(AUTH.first)}" autocomplete="given-name" autocapitalize="words" spellcheck="false"></div>
+        <input id="first" class="fld" placeholder="First" maxlength="40" value="${esc(AUTH.first)}" autocomplete="given-name" autocapitalize="words" spellcheck="false"></div>
         <div><label class="fld-label" for="last">Last name</label>
-        <input id="last" class="fld" placeholder="Buckeye" value="${esc(AUTH.last)}" autocomplete="family-name" autocapitalize="words" spellcheck="false"></div>
+        <input id="last" class="fld" placeholder="Last" maxlength="40" value="${esc(AUTH.last)}" autocomplete="family-name" autocapitalize="words" spellcheck="false"></div>
       </div>
-      <label class="fld-label" for="email">Ohio State email</label>
-      <input id="email" class="fld" type="email" inputmode="email" placeholder="buckeye.1@osu.edu" value="${esc(AUTH.email)}" autocapitalize="off" autocorrect="off" autocomplete="email" spellcheck="false">
+      ${emailField(SCHOOLS.get(AUTH.school).example)}
       ${pwField('Password', 'new-password', 'At least 8 characters')}
-      <p class="err" id="siErr">${esc(AUTH.err)}</p>
-      <button class="btn primary block" data-act="sendCode" ${AUTH.busy ? 'disabled' : ''}>${AUTH.busy ? 'Sending...' : 'Email me a code'}</button>
+      ${authBtn('sendCode', 'Email me a code', 'Sending...')}
       <p class="fine">Already have an account? <button class="swap" data-act="authMode" data-m="login">Log in</button></p>
-      <p class="fine"><a href="../privacy.html">How we use your info</a></p>
-    </div>
-  </div>`;
+      <p class="fine"><a href="../privacy.html">How we use your info</a></p>`,
+    'form',
+  );
 }
-const emailField = () => `<label class="fld-label" for="email">Ohio State email</label>
-      <input id="email" class="fld" type="email" inputmode="email" placeholder="buckeye.1@osu.edu" value="${esc(AUTH.email)}" autocapitalize="off" autocorrect="off" autocomplete="email" spellcheck="false">`;
+const emailField = (ph = 'you@school.edu') => `<label class="fld-label" for="email">School email</label>
+      <input id="email" class="fld" type="email" inputmode="email" placeholder="${ph}" value="${esc(AUTH.email)}" autocapitalize="off" autocorrect="off" autocomplete="email" spellcheck="false">`;
 const pwField = (label, auto, ph) => `<label class="fld-label pwl" for="pw">${label}</label>
       <div class="pwbox"><input id="pw" class="fld" type="${AUTH.showPw ? 'text' : 'password'}" placeholder="${ph}" value="${esc(AUTH.pw)}" autocomplete="${auto}" spellcheck="false"><button type="button" data-act="showPw">${AUTH.showPw ? 'Hide' : 'Show'}</button></div>`;
-const authScreen = (title, lede, body, back = 'welcome') => `${back ? authNav(back) : ''}<div class="signin onboard form">
-    <div><h1>${title}</h1><p class="lede">${lede}</p></div>
-    <div class="authform">${body}</div>
-  </div>`;
+const authScreen = (title, lede, body, back = 'welcome') => setPage(back ? authNav(back) : '', title, `<p class="lede">${lede}</p>${body}`, 'form');
 const authBtn = (act, label, busy) => `<p class="err" id="siErr" role="alert">${esc(AUTH.err)}</p>
       <button class="btn primary block" data-act="${act}" ${AUTH.busy ? 'disabled' : ''}>${AUTH.busy ? busy : label}</button>`;
 function loginStep() {
@@ -683,78 +769,79 @@ function newpwStep() {
   return authScreen('Make a new password.', `For ${esc(AUTH.email)}.`, `${pwField('New password', 'new-password', 'At least 8 characters')}${authBtn('savePw', 'Save and log in', 'Saving...')}`, '');
 }
 function codeStep() {
-  return `<div class="signin onboard verify">
-    <div>
-      <div class="logo">${ic('mail')}</div>
-      <h1>Check your email.</h1>
-      <p class="lede">We sent a ${CODE_LEN}-digit code to <b>${esc(AUTH.email)}</b>. It can take a minute, so check Junk too.</p>
-    </div>
-    <div style="margin-top:28px">
+  return setPage(
+    setNav('changeEmail', '', AUTH.mode === 'signup' ? 40 : 0),
+    'Check your email.',
+    `<p class="lede">We sent a ${CODE_LEN}-digit code to <b>${esc(AUTH.email)}</b>. It can take a minute, so check Junk too.</p>
       <label class="fld-label" for="code">Code</label>
       <input id="code" class="fld code" inputmode="numeric" pattern="[0-9]*" maxlength="${CODE_LEN}" placeholder="${'0'.repeat(CODE_LEN)}" autocomplete="one-time-code">
-      <p class="err" id="siErr">${esc(AUTH.err)}</p>
-      <button class="btn primary block" data-act="verifyCode" ${AUTH.busy ? 'disabled' : ''}>${AUTH.busy ? 'Checking...' : 'Confirm'}</button>
+      ${authBtn('verifyCode', 'Confirm', 'Checking...')}
       <div class="authlinks"><button id="resend" data-act="resendCode" ${waitLeft() ? 'disabled' : ''}>${resendLabel()}</button><button data-act="changeEmail">Use a different email</button></div>
-      ${LIVE ? '' : `<p class="fine testmode">Test mode: email isn't connected yet. Your code is <b>${AUTH.testCode}</b>.</p>`}
-    </div>
-  </div>`;
+      ${LIVE ? '' : `<p class="fine testmode">Test mode: email isn't connected yet. Your code is <b>${AUTH.testCode}</b>.</p>`}`,
+    'form verify',
+  );
+}
+const stepNav = (fromProfile, at) => setNav('back', '', fromProfile ? 0 : at);
+function levelStep(fromProfile) {
+  const lv = S.year ? (isGrad() ? 'g' : 'u') : '';
+  return setPage(
+    stepNav(fromProfile, 50),
+    'Undergrad or grad?',
+    `<div class="tiles two">${tile('pickLevel', 'u', 'Undergrad', lv === 'u', 0, fromProfile)}${tile('pickLevel', 'g', 'Grad', lv === 'g', 1, fromProfile, 'Master’s, PhD or professional school')}</div>`,
+  );
 }
 function yearStep(fromProfile) {
-  const lv = levelPick();
-  const rows = lv === 'u' ? STUDY_YEARS.filter((y) => y[0] !== 'g') : lv === 'g' ? STUDY_YEARS.filter((y) => y[0] === 'g') : [];
-  return `<div class="onboard">${fromProfile ? nav('Profile', 'Year') : ''}
-    <header class="step-head">${fromProfile ? '' : '<p class="eyebrow">Step 1 of 4</p>'}<h1>Undergrad or grad?</h1></header>
-    <div class="seg level">${[
-      ['u', 'Undergrad'],
-      ['g', 'Grad'],
-    ]
-      .map(([k, l]) => `<button class="${lv === k ? 'on' : ''}" data-act="pickLevel" data-v="${k}">${l}</button>`)
-      .join('')}</div>
-    ${
-      rows.length
-        ? `${lv === 'u' ? '<p class="college">What year are you?</p>' : '<p class="college">&nbsp;</p>'}<div class="group">${rows
-            .map(
-              ([k, l, sub]) =>
-                `<button class="row choice ${S.year === k ? 'on' : ''}" data-act="pickYear" data-v="${k}" data-f="${fromProfile ? 1 : ''}"><span class="rt"><b>${l}</b>${lv === 'g' ? `<span>${sub}</span>` : ''}</span>${S.year === k ? ic('check', 'chk') : ic('chevron-right', 'chev')}</button>`,
-            )
-            .join('')}</div>`
-        : ''
-    }</div>`;
+  return setPage(
+    stepNav(fromProfile, 60),
+    'What year are you?',
+    `<div class="tiles four">${STUDY_YEARS.filter((y) => y[0] !== 'g')
+      .map(([k, l], i) => tile('pickYear', k, l, S.year === k, i, fromProfile))
+      .join('')}</div>`,
+  );
 }
-const progRow = (m, act, on, fromProfile) =>
-  `<button class="row choice ${on ? 'on' : ''}" data-act="${act}" data-v="${esc(m.name)}" data-f="${fromProfile ? 1 : ''}" data-k="${norm(m.name + (m.degree || ''))}"><span class="rt"><b>${esc(m.name)}</b></span>${on ? ic('check', 'chk') : ''}</button>`;
-// Majors and minors: first the areas (Business, Engineering ...), each opening into its own list.
-const AREA_OPEN = new Set();
-function groupedRows(list, act, isOn, fromProfile) {
-  const cols = [...new Set(list.map((m) => m.college || 'Other'))].sort((a, b) => a.localeCompare(b));
-  return `<div class="group areas">${cols
-    .map((col) => {
-      const ms = list.filter((m) => (m.college || 'Other') === col).sort((a, b) => a.name.localeCompare(b.name));
-      const open = AREA_OPEN.has(act + col) || ms.some(isOn);
-      return `<div class="area ${open ? 'open' : ''}"><button class="row area-head" data-act="toggleArea" data-a="${esc(act + col)}"><span class="rt"><b>${esc(col)}</b></span>${ic('chevron-down', 'chev')}</button><div class="area-list"><div>${ms
-        .map((m) => progRow(m, act, isOn(m), fromProfile))
-        .join('')}</div></div></div>`;
-    })
-    .join('')}</div>`;
+// Majors and minors (kind: 'major' or 'minor'): the areas are one page, an area's programs are the next.
+const progsOf = (kind) => (kind === 'major' ? programList() : minorList());
+const progAct = (kind) => (kind === 'major' ? 'pickMajor' : 'pickMinor');
+const areaOf = (m) => m.college || 'Other';
+const progRow = (kind, m, fromProfile) => {
+  const on = S[kind] === m.name;
+  return `<button class="prow ${on ? 'on' : ''}" data-act="${progAct(kind)}" data-v="${esc(m.name)}" data-f="${fromProfile ? 1 : ''}"><b>${esc(m.name)}</b>${on ? ic('check', 'chk') : ''}</button>`;
+};
+const progKey = (m) => norm(m.name + (m.degree || ''));
+function progHits(kind, n, fromProfile, area) {
+  const hits = progsOf(kind)
+    .filter((m) => (!area || areaOf(m) === area) && progKey(m).includes(n))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  return hits.length ? `<div class="progs">${hits.map((m) => progRow(kind, m, fromProfile)).join('')}</div>` : '<div class="empty">Nothing matches that. Try fewer letters.</div>';
 }
-function majorStep(fromProfile) {
-  const g = isGrad(),
-    list = programList();
-  return `<div class="onboard">${nav(fromProfile ? 'Profile' : 'Year', g ? 'Program' : 'Major')}
-    <header class="step-head">${fromProfile ? '' : '<p class="eyebrow">Step 2 of 4</p>'}<h1>${g ? "What's your program?" : "What's your major?"}</h1></header>
-    <label class="searchbar">${ic('search')}<input type="search" data-input="filter" placeholder="${g ? 'Search programs' : 'Search majors'}" autocomplete="off"></label>
-    ${groupedRows(list, 'pickMajor', (m) => S.major === m.name, fromProfile)}
-    ${list.length ? '' : '<div class="empty">Majors are still loading.</div>'}</div>`;
+const progSearch = (kind, ph, fromProfile, area = '') =>
+  `<label class="searchbar">${ic('search')}<input type="search" data-input="prog" data-kind="${kind}" data-f="${fromProfile ? 1 : ''}" data-area="${esc(area)}" placeholder="${ph}" aria-label="${ph}" autocomplete="off"></label>`;
+function areaPage(kind, title, at, fromProfile) {
+  const list = progsOf(kind),
+    mine = list.find((m) => m.name === S[kind]),
+    areas = [...new Set(list.map(areaOf))].sort((a, b) => a.localeCompare(b)),
+    what = kind === 'minor' ? 'Search minors' : isGrad() ? 'Search programs' : 'Search majors';
+  return setPage(
+    stepNav(fromProfile, at),
+    title,
+    `${progSearch(kind, what, fromProfile)}
+      <div class="js-areas tiles areas">${areas.map((a, i) => `<button class="face ${TONES[(i + (i >> 1)) % 6]} ${mine && areaOf(mine) === a ? 'on' : ''}" data-act="openArea" data-v="${esc(a)}" data-k="${kind}" data-f="${fromProfile ? 1 : ''}"><b>${esc(a)}</b></button>`).join('')}</div>
+      <div class="js-hits fill hidden"></div>
+      ${list.length ? '' : '<div class="empty">The list is still loading.</div>'}`,
+  );
 }
+function areaStep(kind, area, fromProfile) {
+  return setPage(stepNav(fromProfile, kind === 'major' ? 75 : 88), esc(area), `${progSearch(kind, `Search ${esc(area)}`, fromProfile, area)}<div class="js-hits fill">${progHits(kind, '', fromProfile, area)}</div>`);
+}
+const majorStep = (fromProfile) => areaPage('major', isGrad() ? "What's your program?" : "What's your major?", 70, fromProfile);
 function minorStep(fromProfile) {
-  const g = isGrad(),
-    list = minorList();
-  return `<div class="onboard">${nav(fromProfile ? 'Profile' : g ? 'Program' : 'Major', 'Minor')}
-    <header class="step-head">${fromProfile ? '' : '<p class="eyebrow">Step 3 of 4</p>'}<h1>${g ? 'Do you have a graduate minor?' : 'Do you have a minor?'}</h1></header>
-    <div class="group"><button class="row choice ${S.minor === null ? 'on' : ''}" data-act="pickMinor" data-v="" data-f="${fromProfile ? 1 : ''}"><span class="rt"><b>No minor</b></span>${S.minor === null ? ic('check', 'chk') : ''}</button></div>
-    <label class="searchbar" style="margin-top:20px">${ic('search')}<input type="search" data-input="filter" placeholder="Search minors" autocomplete="off"></label>
-    ${groupedRows(list, 'pickMinor', (m) => S.minor === m.name, fromProfile)}</div>`;
+  return setPage(
+    stepNav(fromProfile, 80),
+    isGrad() ? 'Do you have a graduate minor?' : 'Do you have a minor?',
+    `<div class="tiles two">${tile('yesMinor', '', S.minor || 'Yes', !!S.minor, 2, fromProfile, S.minor ? 'Tap to change it' : '')}${tile('pickMinor', '', 'No minor', S.minor === null, 4, fromProfile)}</div>`,
+  );
 }
+const minorPick = (fromProfile) => areaPage('minor', isGrad() ? 'Which graduate minor?' : 'Which minor?', 85, fromProfile);
 const SHOWN = 12; // classes shown per section before "Show all"
 const OPEN = new Set(); // sections opened with "Show all"
 function courseSections() {
@@ -775,17 +862,19 @@ function courseSections() {
   if (!['3', '4', 'g'].includes(S.year)) add('Most students take', (CAT.core || []).filter((c) => !inProg.has(c)));
   return secs;
 }
-function sectionHTML([t, list], i) {
-  const open = OPEN.has(t) || list.length <= SHOWN + 3;
-  const shown = open ? list : list.slice(0, SHOWN);
-  return `<p class="college">${esc(t)}</p><div class="group">${shown.map(pickRow).join('')}${
-    open ? '' : `<button class="row more" data-act="showAll" data-sec="${esc(t)}">Show all ${list.length}</button>`
-  }</div>`;
+let SEC = ''; // which group of classes is showing while they pick
+function pickGroups() {
+  const secs = courseSections();
+  if (!secs.length) return '';
+  const now = secs.find((x) => x[0] === SEC) || secs[0],
+    [t, list] = now,
+    open = OPEN.has(t) || list.length <= SHOWN + 3;
+  return `<div class="chips">${secs.map(([k]) => `<button class="chip ${k === t ? 'on' : ''}" data-act="classGroup" data-v="${esc(k)}">${esc(k)}</button>`).join('')}</div>
+    <div class="picks">${(open ? list : list.slice(0, SHOWN)).map(pickRow).join('')}</div>${open ? '' : `<button class="more" data-act="showAll" data-sec="${esc(t)}">Show all ${list.length}</button>`}`;
 }
 function pickRow(code) {
-  const c = course(code),
-    on = S.classes.includes(code);
-  return `<button class="row pick ${on ? 'on' : ''}" data-act="toggleClass" data-id="${code}"><span class="rt"><b>${c.code}</b><span>${esc(c.title)}</span></span><span class="check">${ic(on ? 'check' : 'plus')}</span></button>`;
+  const on = S.classes.includes(code);
+  return `<button class="cpick ${on ? 'on' : ''}" data-act="toggleClass" data-id="${code}" title="${esc(TITLES[code])}"><span class="k">${code}</span><b>${esc(shortName(code))}</b><span class="check">${ic(on ? 'check' : 'plus')}</span></button>`;
 }
 function ctaLabel(fromProfile) {
   const n = S.classes.length;
@@ -793,52 +882,44 @@ function ctaLabel(fromProfile) {
 }
 function classesStep(fromProfile) {
   const newTerm = !fromProfile && S.lastClasses; // a new semester started since they last picked
-  const head = newTerm
-    ? `<p class="eyebrow">${esc(termNow())}</p><h1>New semester, new classes.</h1><p>Pick what you're taking now to find your TAs.</p>`
-    : `${fromProfile ? '' : '<p class="eyebrow">Step 4 of 4</p>'}<h1>What are you taking this semester?</h1><p>You'll pick new ones each semester.</p>`;
-  return `<div class="onboard">${newTerm ? '' : nav(fromProfile ? 'Profile' : 'Minor', 'Your classes')}
-    <header class="step-head">${head}</header>
-    <label class="searchbar">${ic('search')}<input type="search" data-input="courses" placeholder="Search any Ohio State course" autocomplete="off"><button class="clear" data-act="clearCourses">${ic('circle-x')}</button></label>
-    <div class="js-cbody">${courseSections().map(sectionHTML).join('')}</div>
-    <div class="js-cres hidden"></div>
-    <div class="bottom-cta"><button class="btn primary block" data-act="doneClasses" data-from="${fromProfile ? 1 : ''}" ${S.classes.length ? '' : 'disabled'}>${ctaLabel(fromProfile)}</button></div></div>`;
+  return setPage(
+    newTerm ? '' : stepNav(fromProfile, 95),
+    newTerm ? 'New semester, new classes.' : 'What are you taking?',
+    `<label class="searchbar">${ic('search')}<input type="search" data-input="courses" placeholder="Search any class" aria-label="Search any class" autocomplete="off"><button class="clear" data-act="clearCourses" aria-label="Clear">${ic('circle-x')}</button></label>
+      <div class="fill"><div class="js-cbody">${pickGroups()}</div><div class="js-cres hidden"></div></div>
+      <button class="btn primary block" data-act="doneClasses" data-from="${fromProfile ? 1 : ''}" ${S.classes.length ? '' : 'disabled'}>${ctaLabel(fromProfile)}</button>`,
+  );
 }
 
 /* ---------- main screens ---------- */
 // on a phone the logo sits at the top of each main page (on a computer it's in the left bar); both go to the website's home page
 const phoneLogo = '<a class="mbrand" href="../" aria-label="TutorU home page"><img src="icons/wordmark.svg" alt=""></a>';
+// one of the people who can help, small enough to sit inside their class
+const helperRow = (t, code) =>
+  `<button class="who1" data-act="openTA" data-id="${t.id}" data-cid="${code}">${av(t, 30)}<span class="rt"><b>${esc(first(t))} ${esc((t.name.split(' ').slice(1).pop() || '').slice(0, 1).replace(/.$/, '$&.'))}</b><span>${t.reviews ? `<span class="st1">${ic('star')}${t.rating.toFixed(1)}</span>` : 'New'} · ${price(t)}</span></span></button>`;
+// Classes and the people for them are one thing (owner, 2026-12-29): each class shows its two best-rated TAs and tutors.
 function home() {
-  const top = myTAs()
-    .sort((a, b) => byStars(a[0], b[0]))
-    .slice(0, 5);
-  let up = '';
-  const nx = S.sessions.filter((s) => ['pending', 'booked'].includes(sesStatus(s)) && !isPast(s) && T(s.ta)).sort((a, b) => a.when.localeCompare(b.when))[0];
-  if (nx) {
-    const t = T(nx.ta),
-      wait = sesStatus(nx) === 'pending';
-    up = `<h2 class="a-head">Up next. <span>${wait ? `Waiting for ${esc(first(t))} to accept.` : 'Your next session.'}</span></h2><div class="group"><button class="row has-av upnext" data-act="tab" data-k="sessions">${av(t, 40)}<span class="rt"><b>${nx.cid} with ${first(t)}</b><span>${nx.label} · ${nx.time} · ${esc(nx.place)}</span></span>${ic('chevron-right', 'chev')}</button></div>`;
-  }
-  return `${phoneLogo}<header class="a-hero"><h1>Find your TA.</h1><p class="a-sub">Every TA and tutor for your classes. All in one place.</p>${searchField('Search classes or TAs')}</header>
-    <div class="js-body">${up}
-    <h2 class="a-head">Your classes. <span>Pick one to see who can help.</span></h2>
-    <div class="shelf">${S.classes
-      .map((code) => {
-        const c = course(code),
-          ts = tasFor(code),
-          free = ts.filter((t) => t.kind === 'ta').length;
-        return `<button class="a-card" style="--c:${c.color}" data-act="openClass" data-id="${code}"><span class="k">${c.code}</span><b>${esc(c.title)}</b><span class="m">${ts.length ? `${plural(ts.length, 'person')} can help${free ? ` · ${free} free` : ''}` : 'No one yet'}</span><span class="a-link">${ts.length ? 'See who' : 'Open'}</span></button>`;
+  return `<header class="a-bar">${phoneLogo}${searchField('Search classes or TAs')}</header>
+    <div class="js-body"><div class="a-title"><h1>Find your TA</h1><button data-act="editClasses">Edit classes</button></div>
+    <div class="ctiles">${S.classes
+      .map((code, i) => {
+        const ts = tasFor(code).slice().sort(byStars),
+          n = LISTS.count(code);
+        return `<div class="face ${TONES[(i + (i >> 1)) % 6]}"><button class="chead" data-act="openClass" data-id="${code}" title="${esc(TITLES[code] || code)}"><span class="k">${code}${ic('chevron-right', 'chev')}</span><b>${esc(shortName(code))}</b></button>${
+          ts.length ? `<div class="people">${ts.slice(0, 2).map((t) => helperRow(t, code)).join('')}</div>` : `<p class="nobody">${n ? plural(n, 'person') + ' can help' : 'No one yet'}</p>`
+        }${n > 2 && ts.length ? `<button class="all" data-act="openClass" data-id="${code}">See all ${n}</button>` : ''}</div>`;
       })
-      .join('')}<button class="a-card add" data-act="editClasses">${ic('circle-plus')}Add a class</button></div>
-    ${top.length ? `<h2 class="a-head">${top[0][0].reviews ? 'Top rated. <span>The best-reviewed TAs and tutors in your classes.</span>' : 'Ready to help. <span>TAs and tutors in your classes.</span>'}</h2>
-    <div class="group a-top">${top.map(([t, c], i) => taRow(t, c, i + 1)).join('')}</div>` : ''}</div>
+      .join('')}</div>
+    <section class="mine"><div class="a-title"><h2>Sessions</h2></div>${sessionsPart()}</section></div>
     <div class="js-results"></div>`;
 }
 function classScreen(code, f = 'all', back = 'Classes') {
   const c = course(code),
     all = tasFor(code),
+    here = LISTS.loaded(code),
     list = all.filter((t) => f === 'all' || t.kind === f),
     free = all.filter((t) => t.kind === 'ta').length;
-  return `${nav(back, c.code)}<header class="class-head" style="--c:${c.color}"><p class="code">${c.code}</p><h1>${esc(c.title)}</h1><p class="sub">${all.length ? `${plural(all.length, 'person')} can help${free ? ` · ${free} with free office hours` : ''}` : 'No TAs or tutors yet'}</p></header>${all.length ? freeTimesRow(code) : ''}
+  return `${nav(back, c.code)}<header class="class-head"><p class="code">${c.code}</p><h1>${esc(shortName(code))}</h1>${shortName(code) === c.title ? '' : `<p class="full">${esc(c.title)}</p>`}<p class="sub">${all.length ? `${plural(all.length, 'person')} can help${free ? ` · ${free} with free office hours` : ''}` : here ? 'No TAs or tutors yet' : 'Finding who can help…'}</p></header>${all.length ? freeTimesRow(code) : ''}
     ${all.length ? `<div class="seg">${[
       ['all', 'All'],
       ['ta', 'Course TAs'],
@@ -847,7 +928,7 @@ function classScreen(code, f = 'all', back = 'Classes') {
       .map(([k, l]) => `<button class="${f === k ? 'on' : ''}" data-act="seg" data-f="${k}">${l}</button>`)
       .join('')}</div>
     <div class="group">${list.map((t) => taRow(t, code)).join('') || '<div class="empty">None yet for this class.</div>'}</div>
-    <p class="foot">TA office hours are free. Tutors got an A or A- in this class and set their own price.</p>` : `<div class="empty">${ic('users')}<h3>No one here yet</h3>TAs and tutors show up here as soon as they join.</div>`}
+    <p class="foot">TA office hours are free. Tutors got an A or A- in this class and set their own price.</p>` : here ? `<div class="empty">${ic('users')}<h3>No one here yet</h3>TAs and tutors show up here as soon as they join.</div>` : LISTS.failed[code] ? `<div class="empty">${ic('wifi-off')}<h3>Couldn't load this class</h3>Check your internet, then open it again.</div>` : ''}
     ${S.classes.includes(code) ? '' : `<div class="addclass"><button class="btn secondary block" data-act="addClass" data-id="${code}">${ic('plus')}Add to my classes</button></div>`}`;
 }
 function taScreen(id, code, back) {
@@ -859,7 +940,7 @@ function taScreen(id, code, back) {
     <h2 class="glabel">Helps with</h2><div class="group">${t.courses
       .map((k) => {
         const c = course(k);
-        return `<button class="row has-sq" data-act="openClass" data-id="${k}"><span class="sq" style="background:${c.color}">${c.short}</span><span class="rt"><b>${c.code}</b><span>${esc(c.title)}</span></span><span class="grade">${t.grades && t.grades[k] ? 'Got an ' + t.grades[k] : 'TA'}</span>${ic('chevron-right', 'chev')}</button>`;
+        return `<button class="row has-sq" data-act="openClass" data-id="${k}">${callNo(k)}<span class="rt"><b class="two">${esc(shortName(c.code))}</b></span><span class="grade">${t.grades && t.grades[k] ? 'Got an ' + t.grades[k] : 'TA'}</span>${ic('chevron-right', 'chev')}</button>`;
       })
       .join('')}</div>
     ${t.bio ? `<h2 class="glabel">About</h2><div class="group pad">${esc(t.bio)}</div>` : ''}
@@ -867,64 +948,93 @@ function taScreen(id, code, back) {
     <h2 class="glabel">Reviews</h2><div class="group">${rv.map((r) => `<div class="review">${stars(r.stars)}${r.body ? `<p>${esc(r.body)}</p>` : ''}<small>${esc(r.when)}</small></div>`).join('') || `<div class="pad muted">No reviews yet.</div>`}</div>
     <div class="actionbar"><button class="btn secondary" data-act="message" data-id="${id}" data-cid="${code}">${ic('message-circle')}Message</button>${t.taking === false ? `<button class="btn primary" disabled>Not taking requests</button>` : `<button class="btn primary" data-act="book" data-id="${id}" data-cid="${code}">Ask for a time</button>`}</div>`;
 }
+// One screen that stays put; only the two lists scroll, each inside its own space (owner, 2026-12-29).
 // Two areas: people suggested (the TAs and tutors in their classes and anyone they've booked, highest stars first), and the chats they've started.
 function inbox() {
-  const ids = Object.keys(S.threads)
-    .filter((id) => T(id) && S.threads[id].msgs.length)
-    .sort((a, b) => S.threads[b].at - S.threads[a].at);
+  const ids = chatIds();
   const seen = new Set(ids),
     open = [...S.sessions.filter((s) => T(s.ta)).map((s) => [T(s.ta), s.cid]), ...myTAs()].filter(([t]) => !seen.has(t.id) && seen.add(t.id)).sort((a, b) => byStars(a[0], b[0])),
-    empty = S.classes.filter((c) => !tasFor(c).length);
-  const chatRow = (id) => {
-    const t = T(id),
-      th = S.threads[id],
-      last = th.msgs[th.msgs.length - 1];
-    return `<button class="row has-av" data-act="openChat" data-id="${id}">${av(t, 48)}<span class="rt"><b>${t.name}${th.unread ? '<span class="unread"></span>' : ''}</b><span>${last.me ? 'You: ' : ''}${esc(last.text)}</span></span>${ic('chevron-right', 'chev')}</button>`;
-  };
+    empty = S.classes.filter((c) => !tasFor(c).length && LISTS.loaded(c));
   const newRow = ([t, c]) =>
-    `<button class="row has-av" data-act="message" data-id="${t.id}" data-cid="${c}">${av(t, 48)}<span class="rt"><b>${t.name}</b><span>${t.kind === 'ta' ? 'Course TA' : 'Tutor'} · ${esc(c)}</span></span><span class="rating">${t.reviews ? ic('star') + t.rating.toFixed(1) : 'New'}</span><span class="say">Message</span></button>`;
+    `<button class="row thread" data-act="message" data-id="${t.id}" data-cid="${c}">${av(t, 48)}<span class="rt"><b>${esc(t.name)}</b><span>${t.kind === 'ta' ? 'Course TA' : 'Tutor'}, ${esc(shortName(c))}</span></span><span class="rating">${t.reviews ? ic('star') + t.rating.toFixed(1) : 'New'}</span><span class="say">Message</span></button>`;
   const waitRow = (code) => {
     const c = course(code);
-    return `<button class="row has-sq" data-act="openClass" data-id="${code}"><span class="sq" style="background:${c.color}">${c.short}</span><span class="rt"><b>${c.code}</b><span>No tutor yet. You can message them here once one joins.</span></span>${ic('chevron-right', 'chev')}</button>`;
+    return `<button class="row has-sq" data-act="openClass" data-id="${code}">${callNo(code)}<span class="rt"><b>${esc(shortName(c.code))}</b><span>No tutor yet. You can message them here once one joins.</span></span>${ic('chevron-right', 'chev')}</button>`;
   };
   return `${phoneLogo}<header class="lt"><h1>Messages</h1></header>
     <div class="msgcols"><section>
-    ${open.length ? `<h2 class="glabel">Suggested. <span>Highest rated for your classes.</span></h2><div class="group">${open.map(newRow).join('')}</div>` : ''}
-    ${empty.length ? `<h2 class="glabel">${open.length ? 'Your other classes.' : 'Suggested.'}</h2><div class="group">${empty.map(waitRow).join('')}</div>` : ''}
-    ${open.length || empty.length ? '' : '<h2 class="glabel">Suggested.</h2><div class="group pad muted">You have a chat with everyone in your classes.</div>'}</section>
-    ${chatsArea(ids.map(chatRow))}</div>`;
+    <h2 class="glabel">Suggested${open.length ? ' <span>Highest rated for your classes</span>' : ''}</h2><div class="scrolls">
+    ${open.length ? `<div class="group">${open.map(newRow).join('')}</div>` : ''}
+    ${empty.length ? `${open.length ? '<h2 class="glabel">Your other classes</h2>' : ''}<div class="group">${empty.map(waitRow).join('')}</div>` : ''}
+    ${open.length || empty.length ? '' : '<div class="group pad muted">You have a chat with everyone in your classes.</div>'}</div></section>
+    ${chatsArea(ids.map((id) => chatRow(id)))}</div>`;
 }
-const chatsArea = (rows) => `<section class="${rows.length ? 'has' : ''}"><h2 class="glabel">Your chats.</h2>${rows.length ? `<div class="group">${rows.join('')}</div>` : '<div class="group pad muted">None yet. Message someone and your chat shows up here.</div>'}</section>`;
+const chatIds = () =>
+  Object.keys(S.threads)
+    .filter((id) => T(id) && S.threads[id].msgs.length)
+    .sort((a, b) => S.threads[b].at - S.threads[a].at);
+const chatRow = (id, on) => threadRow(T(id), S.threads[id], 'openChat', id, on);
+// one chat in a list: who, when, and the last thing said. on = the chat that's open beside the list
+function threadRow(p, th, act, id, on) {
+  const last = th.msgs[th.msgs.length - 1] || { text: '' };
+  return `<button class="row thread ${th.unread ? 'new' : ''} ${on ? 'on' : ''}" ${on ? 'aria-current="true"' : ''} data-act="${act}" data-id="${id}" data-cid="${esc(th.cid || '')}">${av(p, 48)}<span class="rt"><b>${esc(p.name)}</b><span>${last.me ? 'You: ' : ''}${esc(last.text)}</span></span><span class="ago">${th.at ? dayName(th.at) : ''}${th.unread ? '<span class="unread" role="img" aria-label="New message"></span>' : ''}</span></button>`;
+}
+const chatsArea = (rows) => `<section class="${rows.length ? 'has' : ''}"><h2 class="glabel">Your chats</h2><div class="scrolls">${rows.length ? `<div class="group">${rows.join('')}</div>` : '<div class="group pad muted">None yet. Message someone and your chat shows up here.</div>'}</div></section>`;
+// the messages, with the day above the first one of each day; bubbles from the same person sit close together
+function bubbles(msgs) {
+  let day = '';
+  return msgs
+    .map((m, i) => {
+      const d = m.at ? dayName(m.at) : day,
+        stamp = d !== day ? `<p class="stamp">${d}, ${clock(m.at)}</p>` : '';
+      day = d;
+      return `${stamp}<div class="bub ${m.me ? 'me' : ''} ${!stamp && i && !!msgs[i - 1].me === !!m.me ? 'same' : ''}">${esc(m.text)}</div>`;
+    })
+    .join('');
+}
+// a chat: on a computer the other chats stay on the left, on a phone it fills the screen
+const chatPage = (list, p, role, msgs, form) => `<div class="chat"><aside class="chatlist" aria-label="Your chats"><h2>Messages</h2>${list}</aside>
+    <div class="talk"><div class="nav"><button class="back" data-act="back">${ic('chevron-left')}<span>Back</span></button><span class="nav-person">${av(p, 40)}<span><b>${esc(p.name)}</b><small>${esc(role)}</small></span></span><span></span></div>
+    <div class="msgs">${bubbles(msgs)}</div>${form}</div></div>`;
 function chat(id) {
   const t = T(id),
     th = S.threads[id] || { msgs: [] };
-  return `<div class="chat"><div class="nav"><button class="back" data-act="back">${ic('chevron-left')}<span>Back</span></button><span class="nav-title nav-person">${av(t, 32)}${first(t)}</span><span></span></div>
-    <div class="msgs"><p class="stamp">${t.kind === 'ta' ? 'Course TA' : 'Tutor'}</p>${th.msgs.map((m) => `<div class="bub ${m.me ? 'me' : ''}">${esc(m.text)}</div>`).join('')}</div>
-    <form class="composer" data-form="send" data-id="${id}"><input placeholder="Message ${first(t)}" autocomplete="off"><button aria-label="Send">${ic('arrow-up')}</button></form></div>`;
+  return chatPage(
+    chatIds().map((k) => chatRow(k, k === id)).join(''),
+    t,
+    `${t.kind === 'ta' ? 'Course TA' : 'Tutor'}${th.cid ? ', ' + course(th.cid).title : ''}`,
+    th.msgs,
+    `<form class="composer" data-form="send" data-id="${id}"><input placeholder="Message ${esc(first(t))}" maxlength="2000" autocomplete="off"><button aria-label="Send">${ic('arrow-up')}</button></form>`,
+  );
 }
+// one line of a profile: what it is, what it says, and Change
+const spec = (label, value, act) => `<button class="spec" data-act="${act}"><span>${label}</span><b>${esc(value)}</b><em>Change</em></button>`;
+// the logo he picked (17 Overprint), in the card's own red
+const LOGO_U = '<svg viewBox="97 237 830 545" aria-hidden="true"><g transform="translate(-15 -13)"><path d="M112 250H652V410H462V800H302V410H112Z"/><path d="M492 250H652V570A65 65 0 0 0 782 570V250H942V570A225 225 0 0 1 492 570Z"/><path class="both" d="M492 250H652V410H492Z"/></g></svg>';
 function profile() {
-  const nm = S.user.name;
+  const nm = S.user.name || S.user.id,
+    school = SCHOOLS.get(SCHOOLS.email(S.user.email)?.school)?.short || '';
   return `${phoneLogo}<header class="lt"><h1>Profile</h1></header>
-    <div class="group me"><span class="av" style="--s:56px;background:var(--accent)">${esc(nm ? initials(nm) : S.user.id[0].toUpperCase())}</span><span class="rt"><b>${esc(nm || S.user.email)}</b><span>${ic('badge-check')}${nm ? esc(S.user.email) : 'Email confirmed'}</span></span></div>
-    <h2 class="glabel">Your studies.</h2><div class="group">
-      <button class="row kv" data-act="editYear"><span class="rt"><b>Year</b></span><span class="v">${esc(levelName() || 'Pick one')}</span>${ic('chevron-right', 'chev')}</button>
-      <button class="row kv" data-act="editMajor"><span class="rt"><b>${isGrad() ? 'Program' : 'Major'}</b></span><span class="v">${esc(S.major || 'Pick one')}</span>${ic('chevron-right', 'chev')}</button>
-      <button class="row kv" data-act="editMinor"><span class="rt"><b>Minor</b></span><span class="v">${esc(S.minor || 'None')}</span>${ic('chevron-right', 'chev')}</button>
-      <button class="row kv" data-act="editClasses"><span class="rt"><b>Classes this semester</b></span><span class="v">${S.classes.length}</span>${ic('chevron-right', 'chev')}</button></div>
-    ${S.admin ? `<h2 class="glabel">Admin.</h2><div class="group"><button class="row kv" data-act="openApprove"><span class="rt"><b>Approve tutors</b></span>${ic('chevron-right', 'chev')}</button></div>` : ''}
-    <h2 class="glabel">Help other students.</h2><div class="group">${
-      S.mine || S.user.role === 'tutor'
-        ? `<button class="row has-sq" data-act="switchMode"><span class="sq" style="background:var(--accent)">${ic('graduation-cap')}</span><span class="rt"><b>Switch to tutor view</b><span>Your requests, messages and listing</span></span>${ic('chevron-right', 'chev')}</button>`
-        : S.tutor
-        ? `<div class="row has-sq"><span class="sq" style="background:var(--ok)">${ic('hourglass')}</span><span class="rt"><b>Tutor application</b><span>${S.tutor.cid} · ${S.tutor.status === 'rejected' ? 'not approved' : 'in review'}</span></span></div>`
-        : `<button class="row has-sq" data-act="becomeTutor"><span class="sq" style="background:var(--accent)">${ic('graduation-cap')}</span><span class="rt"><b>Become a tutor</b><span>Got an A? Get paid to help.</span></span>${ic('chevron-right', 'chev')}</button>`
-    }</div>
+    <div class="pf"><section class="pf-me">
+      <div class="mcard">${LOGO_U}<p class="mc-top"><span>TutorU</span><span>${esc(school)}</span></p><p class="mc-name ${nm.length > 18 ? 'long' : ''}">${esc(nm)}</p><p class="mc-foot"><span>${esc(S.user.email)}</span><span>${esc(S.term || termNow())}</span></p></div>
+      ${
+        S.mine || S.user.role === 'tutor'
+          ? `<div class="offer"><span><b>You're a tutor</b>Your requests, messages and listing.</span><button class="btn secondary sm" data-act="switchMode">Switch to tutor view</button></div>`
+          : S.tutor
+          ? `<div class="offer"><span><b>Tutor application</b>${esc(shortName(S.tutor.cid))}, ${S.tutor.status === 'rejected' ? 'not approved' : 'in review'}.</span></div>`
+          : `<div class="offer"><span><b>Become a tutor</b>Got an A? Get paid to help.</span><button class="btn secondary sm" data-act="becomeTutor">Apply</button></div>`
+      }
+      ${S.admin ? `<div class="offer"><span><b>Approve tutors</b>Read the applications and decide.</span><button class="btn secondary sm" data-act="openApprove">Open</button></div>` : ''}
+    </section><section class="pf-study">
+      <h2 class="glabel">Studies</h2><div class="group">${spec('Year', isGrad() ? 'Grad student' : yearName() || 'Pick one', 'editYear')}${spec(isGrad() ? 'Program' : 'Major', S.major || 'Pick one', 'editMajor')}${spec('Minor', S.minor || 'None', 'editMinor')}</div>
+      <h2 class="glabel withlink">Classes this semester<button class="hlink" data-act="editClasses">Change</button></h2><div class="group">${S.classes
+        .map((k) => `<button class="row has-sq" data-act="openClass" data-id="${k}">${callNo(k)}<span class="rt"><b class="two">${esc(shortName(k))}</b></span>${ic('chevron-right', 'chev')}</button>`)
+        .join('')}</div>
+    </section></div>
     ${leaveGroup()}`;
 }
 // the end of Profile and of a tutor's Account
-const leaveGroup = () => `<div class="group" style="margin-top:28px"><a class="row kv" href="../privacy.html"><span class="rt"><b>Privacy</b></span>${ic('chevron-right', 'chev')}</a>
-      <button class="row danger" data-act="signout">Sign out</button></div>
-    <button class="leave" data-act="askDelete">Delete account</button>`;
+const leaveGroup = () => `<div class="leaving"><a class="row" href="../privacy.html">Privacy</a><button data-act="signout">Sign out</button><button class="leave" data-act="askDelete">Delete account</button></div>`;
 const DEL = { busy: false, err: '', at: 0 };
 const deleteHTML = () => `<div class="grabber"></div><div class="sh-head"><span class="rt"><b>Delete your account?</b></span><button class="x" data-act="closeSheet" aria-label="Close">${ic('x')}</button></div>
     <p class="hint">This removes your account, classes, sessions, chats and reviews${S.mine || S.tutor ? ', and your tutor listing' : ''}. Upcoming sessions are cancelled. You can't undo it.</p>
@@ -935,7 +1045,9 @@ const deleteHTML = () => `<div class="grabber"></div><div class="sh-head"><span 
 let B = null,
   sheetEl = null,
   scrimEl = null,
-  sheetHeld = false; // true while a sheet has to be finished (rating a session)
+  sheetHeld = false, // true while a sheet has to be finished (rating a session)
+  sheetStep = false, // true while the open sheet has its own step in the browser's history, so Back closes it
+  sheetBack = 0; // when closing a sheet last took that step back
 function openSheet(html, held = false) {
   closeSheet(true);
   sheetHeld = held;
@@ -946,6 +1058,9 @@ function openSheet(html, held = false) {
   sheetEl.className = 'sheet';
   sheetEl.innerHTML = html;
   $app.append(scrimEl, sheetEl);
+  behindSheet(true);
+  if (!sheetStep) history.pushState({ depth: stack.length - 1, sheet: true }, '');
+  sheetStep = true;
   icons();
   sheetEl.getBoundingClientRect();
   scrimEl.classList.add('on');
@@ -953,19 +1068,39 @@ function openSheet(html, held = false) {
   $app.classList.add('notabs');
 }
 function setSheet(html) {
+  if (!sheetEl) return;
+  const at = sheetEl.querySelector('.days')?.scrollLeft;
   sheetEl.innerHTML = html;
+  if (at) (sheetEl.querySelector('.days') || {}).scrollLeft = at; // the strip of days stays where they slid it
   icons();
+}
+// while a sheet is open, nothing under it can be clicked or reached with the keyboard
+function behindSheet(on) {
+  $stack.inert = document.getElementById('tabbar').inert = on;
+}
+// takes the closed sheet's step back out of the browser's history
+function leaveStep() {
+  if (sheetEl || !sheetStep) return;
+  sheetStep = false;
+  if (!(history.state && history.state.sheet)) return;
+  sheetBack = Date.now();
+  history.back();
 }
 function closeSheet(now) {
   if (!sheetEl) return;
   const s = sheetEl,
     m = scrimEl;
   sheetEl = scrimEl = null;
+  setTimeout(leaveStep); // a moment later, so a sheet opening right after this one reuses its step
   if (now) {
     s.remove();
     m.remove();
+    behindSheet(false);
     return;
   }
+  s.inert = true; // no more clicks while it slides away
+  m.style.pointerEvents = 'none';
+  behindSheet(false);
   requestAnimationFrame(() => {
     s.classList.remove('on');
     m.classList.remove('on');
@@ -983,8 +1118,10 @@ function toast(msg, undo) {
   el.firstElementChild.textContent = msg;
   el.lastElementChild.style.display = undo ? '' : 'none';
   el.lastElementChild.onclick = () => {
-    undo && undo();
     el.classList.remove('on');
+    const go = undo;
+    undo = null; // once, however many taps
+    go && go();
   };
   el.classList.add('on');
   clearTimeout(toastTimer);
@@ -997,14 +1134,28 @@ const titleOf = (el) => (el.querySelector('.class-head') ? el._args[0] : el.quer
 const ACT = {
   authMode(d) {
     authKeep();
-    Object.assign(AUTH, { mode: d.m, step: 'email', err: '', pw: '', showPw: false });
-    redrawTop(); // nothing is selected on open, so saved names and emails only show once a box is tapped
+    Object.assign(AUTH, { mode: d.m, step: 'email', err: '', pw: '', showPw: false, asked: AUTH.asked && d.m === 'signup' });
+    setRoot(signin); // nothing is selected on open, so saved names and emails only show once a box is tapped
   },
   pickRole(d) {
+    Object.assign(AUTH, { role: d.v, asked: true, err: '' });
+    setRoot(signin);
+  },
+  changeRole() {
+    if (AUTH.busy) return;
     authKeep();
-    AUTH.role = d.r;
-    AUTH.err = '';
-    redrawTop();
+    Object.assign(AUTH, { asked: false, err: '' });
+    setRoot(signin);
+  },
+  pickSchool(d) {
+    if (d.id && d.id !== AUTH.school) AUTH.email = ''; // an email from another school wouldn't work here
+    Object.assign(AUTH, d.id ? { school: d.id, later: '' } : { later: d.n }, { err: '' });
+    setRoot(signin);
+  },
+  changeSchool() {
+    authKeep();
+    Object.assign(AUTH, { school: null, later: '', err: '' });
+    setRoot(signin);
   },
   async sendCode() {
     if (AUTH.busy) return;
@@ -1014,33 +1165,34 @@ const ACT = {
       redrawTop();
       return document.getElementById(AUTH.first.trim() ? 'last' : 'first')?.focus({ preventScroll: true });
     }
-    const ok = osuEmail(AUTH.email);
+    const from = AUTH.mode === 'signup' ? AUTH.school : null,
+      ok = SCHOOLS.email(AUTH.email, from);
     if (!ok) {
-      AUTH.err = 'Use your Ohio State email, like buckeye.1@osu.edu';
+      AUTH.err = SCHOOLS.wrongEmail(from);
       return redrawTop();
     }
     if (AUTH.mode === 'signup' && AUTH.pw.length < 8) {
       AUTH.err = 'Use at least 8 characters for your password.';
       return redrawTop();
     }
-    Object.assign(AUTH, ok, { busy: true, err: '' });
+    Object.assign(AUTH, { email: ok.email, id: ok.id, busy: true, err: '' });
     redrawTop();
     try {
-      await MAIL.send(AUTH.email, AUTH.role);
+      await soon(MAIL.send(AUTH.email, AUTH.role));
       Object.assign(AUTH, { step: 'code', sentAt: Date.now(), busy: false });
     } catch (e) {
       Object.assign(AUTH, { busy: false, err: authError(e) });
     }
-    redrawTop();
+    AUTH.step === 'code' && !document.getElementById('code') ? setRoot(signin) : redrawTop();
     if (AUTH.step === 'code') document.getElementById('code')?.focus({ preventScroll: true });
   },
   resendCode() {
-    if (waitLeft()) return;
+    if (waitLeft() || AUTH.busy) return;
     ACT.sendCode().then(() => !AUTH.err && toast('New code sent'));
   },
   changeEmail() {
     Object.assign(AUTH, { step: 'email', err: '', sentAt: 0 });
-    redrawTop();
+    setRoot(signin);
   },
   async verifyCode() {
     if (AUTH.busy) return;
@@ -1053,7 +1205,7 @@ const ACT = {
     AUTH.err = '';
     redrawTop();
     try {
-      await MAIL.verify(AUTH.email, code);
+      await soon(MAIL.verify(AUTH.email, code));
     } catch (e) {
       Object.assign(AUTH, { busy: false, err: authError(e) });
       redrawTop();
@@ -1066,7 +1218,7 @@ const ACT = {
     }
     if (AUTH.mode === 'signup')
       try {
-        await MAIL.setPassword(AUTH.pw); // saved only once the email is proven theirs
+        await soon(MAIL.setPassword(AUTH.pw)); // saved only once the email is proven theirs
       } catch (e) {
         // the code is used up now, so only the password is asked for again
         Object.assign(AUTH, { step: 'newpw', busy: false, err: authError(e) });
@@ -1083,10 +1235,10 @@ const ACT = {
   async login() {
     if (AUTH.busy) return;
     authKeep();
-    const ok = osuEmail(AUTH.email);
-    AUTH.err = !ok ? 'Use your Ohio State email, like buckeye.1@osu.edu' : !AUTH.pw ? 'Type your password.' : '';
+    const ok = SCHOOLS.email(AUTH.email);
+    AUTH.err = !ok ? SCHOOLS.wrongEmail() : !AUTH.pw ? 'Type your password.' : '';
     if (AUTH.err) return redrawTop();
-    await ACT.tryAuth(ok, () => MAIL.login(ok.email, AUTH.pw));
+    await ACT.tryAuth({ email: ok.email, id: ok.id }, () => MAIL.login(ok.email, AUTH.pw));
   },
   async savePw() {
     if (AUTH.busy) return;
@@ -1099,7 +1251,7 @@ const ACT = {
     Object.assign(AUTH, who, { busy: true, err: '' });
     redrawTop();
     try {
-      await go();
+      await soon(go());
     } catch (e) {
       Object.assign(AUTH, { busy: false, err: authError(e) });
       return redrawTop();
@@ -1111,28 +1263,32 @@ const ACT = {
     const signup = AUTH.mode === 'signup';
     S = fresh();
     S.user = { id: AUTH.id, email: AUTH.email, role: AUTH.role, name: signup ? fullName() : '', verified: true };
-    Object.assign(AUTH, { mode: 'welcome', step: 'email', busy: false, err: '', first: '', last: '', email: '', pw: '', showPw: false, testCode: '' });
+    Object.assign(AUTH, { mode: 'welcome', step: 'email', school: null, later: '', asked: false, err: '', first: '', last: '', email: '', pw: '', showPw: false, testCode: '' }); // still busy until the account is loaded
     if (LIVE)
       try {
-        if (!(await DB.load())) return ACT.signout();
+        if (!(await soon(DB.load()))) {
+          AUTH.busy = false;
+          return ACT.signout();
+        }
       } catch (e) {
         console.error(e);
+        AUTH.busy = false;
         save();
         return setRoot(offlineScreen);
       }
+    AUTH.busy = false;
     save();
     start();
     // A new tutor goes straight on to their tutor details: the class, their grade, price and a few lines about them.
     if (signup && tutorView() && !S.mine && !S.tutor) setTimeout(() => ACT.becomeTutor(), 350);
   },
   pickLevel(d) {
-    LEVEL = d.v;
-    redrawTop();
+    if (d.v === 'g') return ACT.pickYear({ v: 'g', f: d.f }); // grad has no year to pick
+    push(yearStep, !!d.f);
   },
   pickYear(d) {
     const was = isGrad();
     S.year = d.v;
-    LEVEL = null;
     if (was !== isGrad()) {
       // undergrad majors and grad programs are different lists
       if (!majorObj()) S.major = null;
@@ -1142,33 +1298,38 @@ const ACT = {
     save();
     if (d.f) {
       changed();
-      if (S.major) pop();
-      else swap(majorStep, true);
+      if (S.major) popAll();
+      else push(majorStep, true);
     } else {
-      draw(cur());
+      stack.forEach(draw);
       push(majorStep, false);
     }
   },
-  toggleArea(d, el) {
-    const box = el.closest('.area'),
-      open = !box.classList.contains('open');
-    box.classList.toggle('open', open);
-    open ? AREA_OPEN.add(d.a) : AREA_OPEN.delete(d.a);
+  openArea(d) {
+    push(areaStep, d.k, d.v, !!d.f);
+  },
+  yesMinor(d) {
+    push(minorPick, !!d.f);
+  },
+  classGroup(d) {
+    SEC = d.v;
+    cur().querySelector('.js-cbody').innerHTML = pickGroups();
+    icons();
   },
   showAll(d) {
     OPEN.add(d.sec);
-    redrawTop();
+    cur().querySelector('.js-cbody').innerHTML = pickGroups();
+    icons();
   },
   editYear() {
-    LEVEL = null;
-    push(yearStep, true);
+    push(levelStep, true);
   },
   pickMajor(d) {
     S.major = d.v;
     save();
     if (d.f) {
       changed();
-      pop();
+      popAll();
     } else {
       draw(cur());
       push(minorStep, false);
@@ -1179,7 +1340,7 @@ const ACT = {
     save();
     if (d.f) {
       changed();
-      pop();
+      popAll();
     } else {
       draw(cur());
       push(classesStep, false);
@@ -1217,6 +1378,7 @@ const ACT = {
     i.focus();
   },
   editClasses() {
+    SEC = '';
     push(classesStep, true);
   },
   editMajor() {
@@ -1226,9 +1388,11 @@ const ACT = {
     push(minorStep, true);
   },
   tab(d) {
-    S.tab = d.k;
+    const ses = d.k === 'sessions'; // Sessions is the lower part of Classes
+    S.tab = ses ? 'classes' : d.k;
     save();
-    setRoot(ROOTS[d.k]);
+    setRoot(ROOTS[S.tab]);
+    if (ses) cur().querySelector('.mine').scrollIntoView();
   },
   back() {
     pop();
@@ -1280,19 +1444,31 @@ const ACT = {
   cancelSession(d) {
     const i = S.sessions.findIndex((s) => s.id === d.id),
       s = S.sessions[i];
-    if (!s || (LIVE && /^s\d+$/.test(s.id))) return toast('Still sending. Try again in a second.');
-    S.sessions.splice(i, 1);
-    if (LIVE) DB.setBooking(s, 'cancelled');
-    changed();
-    redrawTop();
+    if (!s || isOff(s)) return closeSheet(); // already gone, or the tutor turned it down while this window was open
+    if (LIVE && /^s\d+$/.test(s.id)) return toast('Still sending. Try again in a second.');
+    // takes it off the list, or puts it back (never twice)
+    const show = (on) => {
+      S.sessions = S.sessions.filter((x) => x.id !== s.id);
+      if (on) S.sessions.splice(i, 0, s);
+      TAKEN[on ? 'add' : 'delete'](s.ta + '|' + s.at); // a cancelled time is open again
+      changed();
+      redrawTop();
+    };
+    const was = s.status;
+    closeSheet();
+    show(false);
+    if (LIVE)
+      DB.setBooking(s, 'cancelled').then((ok) => {
+        if (ok) return;
+        s.status = was; // it didn't save, so it's still on
+        show(true);
+      });
     toast('Session cancelled', () => {
       if (LIVE) {
         s.status = 'pending';
-        DB.setBooking(s, 'pending');
+        DB.setBooking(s, 'pending').then((ok) => ok || show(false));
       }
-      S.sessions.splice(i, 0, s);
-      changed();
-      redrawTop();
+      show(true);
     });
   },
   message(d) {
@@ -1301,14 +1477,17 @@ const ACT = {
     push(chat, d.id);
   },
   openChat(d) {
+    const beside = cur()._fn === chat;
+    if (beside && cur()._args[0] === d.id) return; // already open
     if (S.threads[d.id]) S.threads[d.id].unread = false;
     if (LIVE) DB.markRead(d.id);
     save();
-    push(chat, d.id);
+    (beside ? swap : push)(chat, d.id);
     changed();
+    DB.older(S.threads, d.id, d.id, DB.uid);
   },
   becomeTutor() {
-    TP = { name: S.user.name || '', cid: '', grade: 'A', rate: 20, bio: '', err: '' };
+    TP = { name: S.user.name || '', cid: '', grade: 'A', rate: 20, own: '', bio: '', err: '', busy: false };
     openSheet(applyHTML());
   },
   async retry() {
@@ -1345,6 +1524,7 @@ const ACT = {
     Object.assign(DB, { uid: null, ready: false, timer: null, synced: '' }); // so signing out never saves the empty profile over theirs
     MAIL.signOut();
     DB_HELPERS = null;
+    LISTS.clear();
     S = fresh();
     save();
     AUTH.mode = 'welcome';
@@ -1354,11 +1534,55 @@ const ACT = {
 
 Object.assign(ACT, TUTOR_ACT);
 
+/* ---------- one press counts once ---------- */
+// A double-click, a shaky tap or a held Enter key: anything landing on the same spot within 0.4 seconds of the last press (or that
+// the computer itself calls a double-click) is that same press, even if a different button has moved under it by then. Timed by when
+// the finger pressed, not when a slow phone got round to it. Typing boxes are left alone.
+const AGAIN = 400;
+let press = { x: 0, y: 0, t: -1e9, key: '' };
+document.addEventListener(
+  'click',
+  (e) => {
+    if (e.target.closest('input, textarea, select, label')) return;
+    const b = e.target.closest('button, a, [data-act]'),
+      byKey = !e.detail, // Enter and Space have no spot on the screen, so those go by the button
+      key = byKey && b ? (b.dataset.act ? JSON.stringify(b.dataset) : b.textContent) : '', // not the words on it: those can turn into "Sure?"
+      now = e.timeStamp,
+      near = byKey ? key && key === press.key : !press.key && Math.hypot(e.clientX - press.x, e.clientY - press.y) < 24,
+      same = near && (now - press.t < AGAIN || e.detail > 1);
+    press = { x: e.clientX, y: e.clientY, t: now, key };
+    if (!same) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  },
+  true,
+);
+// What can't be taken back asks once more: the button itself says "Sure?" for a few seconds.
+const ASK = ['cancelSession', 'tCancel', 'decline', 'decideApp', 'signout'];
+function sure(a) {
+  const on = document.querySelector('.sure');
+  if (on === a) return true;
+  if (on) on.unsure();
+  const was = a.innerHTML;
+  a.style.minWidth = a.offsetWidth + 'px';
+  a.classList.add('sure');
+  a.textContent = 'Sure?';
+  const t = setTimeout(() => a.unsure(), 4000);
+  a.unsure = () => {
+    clearTimeout(t);
+    a.classList.remove('sure');
+    a.innerHTML = was;
+  };
+  return false;
+}
 let dragging = false;
 document.addEventListener('click', (e) => {
   const a = e.target.closest('[data-act]');
   if (!a || a.closest('#toast') || dragging) return;
-  ACT[a.dataset.act] && ACT[a.dataset.act](a.dataset, a);
+  const act = a.dataset.act;
+  if (AUTH.busy && ['authMode', 'pickRole', 'changeRole', 'changeEmail'].includes(act)) return; // still sending or logging in
+  if (ASK.includes(act) && !sure(a)) return;
+  ACT[act] && ACT[act](a.dataset, a);
 });
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && e.target.id === 'first') document.getElementById('last')?.focus({ preventScroll: true });
@@ -1367,13 +1591,16 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && e.target.id === 'pw') AUTH.step === 'newpw' ? ACT.savePw() : AUTH.mode === 'login' ? ACT.login() : ACT.sendCode();
   if (e.key === 'Escape' && sheetEl) ACT.closeSheet();
   if (e.key === 'Enter' && e.target.id === 'code') ACT.verifyCode();
+  if (e.key === 'Enter' && e.target.dataset.own) e.target.blur();
 });
+document.addEventListener('change', (e) => e.target.dataset.own === 'listing' && ACT.saveOwn(e.target.value));
 document.addEventListener('input', (e) => {
   if (e.target.id === 'code') {
     e.target.value = e.target.value.replace(/\D/g, '').slice(0, CODE_LEN);
     if (e.target.value.length === CODE_LEN) ACT.verifyCode();
     return;
   }
+  if (e.target.dataset.own) return ACT.ownRate(e.target);
   const k = e.target.dataset.input;
   if (!k) return;
   if (k === 'tfind') {
@@ -1386,16 +1613,28 @@ document.addEventListener('input', (e) => {
   e.target.parentElement.classList.toggle('has', !!v);
   if (k === 'q') {
     scr.classList.toggle('searching', !!v.trim());
-    scr.querySelector('.js-results').innerHTML = results(v);
-    icons();
+    const show = () => {
+      scr.querySelector('.js-results').innerHTML = results(v);
+      icons();
+    };
+    show();
     syncChrome();
+    LISTS.find(v, () => e.target.isConnected && e.target.value === v && show());
   }
-  if (k === 'filter') {
-    scr.querySelectorAll('[data-k]').forEach((r) => (r.style.display = r.dataset.k.includes(n) ? '' : 'none'));
-    scr.querySelectorAll('.area').forEach((a) => {
-      a.style.display = a.querySelector('[data-k]:not([style*="none"])') ? '' : 'none';
-      a.classList.toggle('found', !!n);
-    });
+  if (k === 'school') {
+    scr.querySelector('.js-schools').innerHTML = schoolRows(v);
+    icons();
+  }
+  if (k === 'prog') {
+    const { kind, f, area } = e.target.dataset,
+      tiles = scr.querySelector('.js-areas'),
+      box = scr.querySelector('.js-hits');
+    if (tiles) {
+      tiles.classList.toggle('hidden', !!n);
+      box.classList.toggle('hidden', !n);
+    }
+    box.innerHTML = !n && tiles ? '' : progHits(kind, n, f, area);
+    icons();
   }
   if (k === 'courses') {
     const res = scr.querySelector('.js-cres'),
@@ -1410,7 +1649,7 @@ document.addEventListener('input', (e) => {
       .sort(byFit)
       .slice(0, 40);
     res.innerHTML = hits.length
-      ? `<p class="college">${plural(hits.length, 'course')}</p><div class="group">${hits.map(pickRow).join('')}</div>`
+      ? `<div class="picks">${hits.map(pickRow).join('')}</div>`
       : `<div class="empty">No course matches “${esc(v)}”.</div>`;
     res.classList.remove('hidden');
     body.classList.add('hidden');
@@ -1427,7 +1666,7 @@ document.addEventListener('submit', (e) => {
     if (!text) return;
     const th = S.tthreads[sid] || (S.tthreads[sid] = { msgs: [], cid: '' });
     inp.value = '';
-    th.msgs.push({ me: true, text });
+    th.msgs.push({ me: true, text, at: Date.now() });
     th.at = Date.now();
     save();
     redrawTop();
@@ -1444,7 +1683,7 @@ document.addEventListener('submit', (e) => {
     t = T(id),
     th = S.threads[id] || (S.threads[id] = { msgs: [], at: Date.now(), cid: t.courses[0] }); // a refresh drops chats with nothing in them yet
   inp.value = '';
-  th.msgs.push({ me: true, text });
+  th.msgs.push({ me: true, text, at: Date.now() });
   th.at = Date.now();
   save();
   redrawTop();
@@ -1454,6 +1693,7 @@ document.addEventListener('submit', (e) => {
   setTimeout(() => {
     th.msgs.push({
       me: false,
+      at: Date.now(),
       text:
         t.kind === 'ta'
           ? `Good question! Come by office hours ${t.hours[0][0]} (${t.hours[0][2]}) and we'll go through it, or book a slot so I save time for you.`
@@ -1485,7 +1725,7 @@ const project = (v, d = 0.998) => ((v / 1000) * d) / (1 - d);
 $app.addEventListener('pointerdown', (e) => {
   const x = e.clientX - $app.getBoundingClientRect().left;
   if (stack.length < 2 || x > 24 || sheetEl || wide.matches) return;
-  drag = { x0: e.clientX, top: cur(), under: stack[stack.length - 2], w: $app.clientWidth, hist: [[e.clientX, e.timeStamp]], on: false, id: e.pointerId, x: 0 };
+  drag = { x0: e.clientX, top: cur(), under: stack[stack.length - 2], from: cur().matches('.glass, :has(.onboard)') ? -100 : -28, w: $app.clientWidth, hist: [[e.clientX, e.timeStamp]], on: false, id: e.pointerId, x: 0 };
 });
 window.addEventListener('pointermove', (e) => {
   if (!drag) return;
@@ -1501,7 +1741,7 @@ window.addEventListener('pointermove', (e) => {
   const x = Math.max(0, dx);
   drag.x = x;
   drag.top.style.transform = `translateX(${x}px)`;
-  drag.under.style.transform = `translateX(${-28 + (28 * x) / drag.w}%)`;
+  drag.under.style.transform = `translateX(${drag.from - (drag.from * x) / drag.w}%)`; // see-through pages sit side by side, never on top of each other
   drag.hist.push([e.clientX, e.timeStamp]);
   if (drag.hist.length > 5) drag.hist.shift();
 });
@@ -1562,43 +1802,25 @@ const DB = {
     } = await c.auth.getSession();
     if (!session) return false;
     DB.uid = session.user.id;
-    const [p, h, b, m, a, rt] = await Promise.all([
-      c.from('profiles').select('*').eq('id', DB.uid).maybeSingle(),
-      c.from('helpers').select('*').or(`approved.eq.true,user_id.eq.${DB.uid}`),
-      c.from('bookings').select('*').eq('student_id', DB.uid).gte('starts_at', new Date(Date.now() - 120 * 864e5).toISOString()),
-      c.from('messages').select('*').eq('student_id', DB.uid).order('created_at'),
-      c.from('tutor_applications').select('*').eq('user_id', DB.uid).order('created_at', { ascending: false }).limit(1),
-      c.rpc('tutoru_my_ratings'),
-    ]);
+    LISTS.restore(DB.uid);
+    const have = LISTS.have();
+    // one request brings everything: account, sessions, chats, ratings and the people for their classes (supabase/2026-12-29-scale.sql)
+    const { data: d, error } = await c.rpc('tutoru_start', have);
+    if (error) throw error;
     if (stale()) return 'stale';
-    const err = [p, h, b, m, a].find((r) => r.error);
-    if (err) throw err.error;
-    if (!p.data) {
+    const pr = d.profile;
+    if (!pr) {
       // deleted on another device: sign this one out too, so nothing of theirs stays here
       await c.auth.signOut({ scope: 'local' }).catch(() => {});
+      LISTS.clear();
       return false;
     }
-    const mine = h.data.find((r) => r.user_id === DB.uid && r.approved);
-    S.mine = mine ? mine.id : null;
-    DB_HELPERS = h.data.filter((r) => r.approved && !r.sample).map((r) => ({
-      id: r.id,
-      user_id: r.user_id,
-      taking: r.taking,
-      sample: r.sample,
-      name: plain(r.name) || 'Tutor',
-      kind: r.kind,
-      year: r.year || '',
-      courses: (r.courses || []).map(plain),
-      grades: r.grades,
-      rate: r.rate,
-      rating: +r.rating,
-      reviews: r.reviews_count,
-      sessions: r.sessions_count,
-      bio: r.bio || '',
-      hours: goodHours(r.hours),
-      formats: ['In person', 'Zoom'].filter((f) => (r.formats || ['In person']).includes(f)),
-    }));
-    const pr = p.data;
+    if (d.counts) Object.assign(LISTS, { counts: d.counts, countsAt: Date.now() });
+    LISTS.take(d.codes, d.ids, d.helpers);
+    if (d.mine) LISTS.put([d.mine]);
+    LISTS.keep();
+    DB.setTaken([...have.known, ...d.helpers.map((t) => t.id)], d.taken); // only the people it answered about
+    S.mine = d.mine ? d.mine.id : null;
     S.user = { id: pr.email.split('@')[0], email: pr.email, role: pr.role, name: session.user.user_metadata?.name || '', verified: true };
     S.admin = !!pr.is_admin;
     S.major = pr.major || null;
@@ -1607,11 +1829,11 @@ const DB = {
     S.year = pr.year || null;
     const over = (r) => Date.parse(r.starts_at) + 36e5 <= Date.now();
     // coming up: everything still open, plus times the tutor cancelled; past: only sessions that were accepted
-    const rows = b.data.filter((r) =>
+    const rows = d.bookings.filter((r) =>
       over(r) ? ['booked', 'done'].includes(r.status) : r.status !== 'cancelled' || (r.cancelled_by && r.cancelled_by !== DB.uid),
     );
-    DB.knowsRated = !rt.error; // without the list, never ask again for one they already gave
-    S.rated = Object.fromEntries((rt.data || []).map((r) => [r.booking_id, r.stars]));
+    DB.knowsRated = true;
+    S.rated = Object.fromEntries(d.ratings.map((r) => [r.booking_id, r.stars]));
     S.sessions = rows.map((r) => {
       const d = new Date(r.starts_at),
         t = DB_HELPERS.find((x) => x.id === r.helper_id);
@@ -1629,11 +1851,12 @@ const DB = {
         rate: r.rate ?? (t ? t.rate : 0),
       };
     });
+    const had = S.threads;
     S.threads = {};
-    m.data.forEach(DB.addMsg);
-    S.tutor = a.data[0] ? { cid: a.data[0].course, status: a.data[0].status } : null;
+    d.messages.forEach(DB.addMsg);
+    DB.keepOlder(had, S.threads);
+    S.tutor = d.application ? { cid: d.application.course, status: d.application.status } : null;
     DB.synced = JSON.stringify([S.major, S.minor ?? null, S.classes, S.year ?? null]);
-    await DB.loadTaken();
     if (S.mine) {
       if ((await DB.loadTutor(stale)) === 'stale') return 'stale';
     } else Object.assign(S, { reqs: [], tthreads: {}, names: {} });
@@ -1682,9 +1905,39 @@ const DB = {
   addMsg(r) {
     const th = S.threads[r.helper_id] || (S.threads[r.helper_id] = { msgs: [], cid: r.course, at: 0 });
     const me = r.sender_id === DB.uid;
-    th.msgs.push({ me, text: r.body, dbId: r.id });
+    th.msgs.push({ me, text: r.body, dbId: r.id, at: Date.parse(r.created_at) });
     th.at = Date.parse(r.created_at);
     if (!me && !r.read_at) th.unread = true;
+  },
+  // the app opens with the newest 50 messages of each chat; the rest come when that chat is opened
+  async older(threads, id, helper, student) {
+    const th = threads[id];
+    if (!LIVE || !th || th.full || th.msgs.length < 50) return;
+    const { data, error } = await (await sbClient()).from('messages').select('id,sender_id,body,created_at').eq('student_id', student).eq('helper_id', helper).order('created_at', { ascending: false }).order('id', { ascending: false }).limit(500);
+    if (error) return console.error(error);
+    const now = [S.threads, S.tthreads].find((x) => x[id] && x[id].msgs.length)?.[id]; // a refresh may have replaced it meanwhile
+    if (!now) return;
+    const have = new Set(now.msgs.map((m) => m.dbId)),
+      more = data.reverse().filter((r) => !have.has(r.id) && r.id < now.msgs[0].dbId).map((r) => ({ me: r.sender_id === DB.uid, text: r.body, dbId: r.id, at: Date.parse(r.created_at) }));
+    now.full = true;
+    if (!more.length) return;
+    now.msgs.unshift(...more);
+    save();
+    const el = cur();
+    if (!el || !el.querySelector('.chat') || el._args[0] !== id) return;
+    const up = el.scrollHeight - el.scrollTop; // stay on the message they're reading
+    redrawTop();
+    el.scrollTop = el.scrollHeight - up;
+  },
+  // a refresh brings the newest 50 again: keep the older ones already here
+  keepOlder(had, now) {
+    for (const [id, th] of Object.entries(now)) {
+      const old = had[id]?.msgs || [],
+        i = old.findIndex((m) => m.dbId && m.dbId === th.msgs[0].dbId);
+      if (i < 0) continue;
+      th.msgs.unshift(...old.slice(0, i).filter((m) => m.dbId));
+      th.full = had[id].full;
+    }
   },
   listen() {
     DB.stop();
@@ -1722,17 +1975,23 @@ const DB = {
     if (!LIVE || !DB.uid || !DB.ready) return;
     const now = JSON.stringify([S.major, S.minor ?? null, S.classes, S.year ?? null]);
     if (now === DB.synced) return;
+    S.unsaved = { uid: DB.uid, at: Date.now() }; // until the account has it, this device's copy wins (see boot)
+    keepCopy();
     clearTimeout(DB.timer);
     const timer = (DB.timer = setTimeout(async () => {
       const { error } = await (await sbClient()).from('profiles').update({ major: S.major, minor: S.minor ?? null, classes: S.classes, year: S.year ?? null }).eq('id', DB.uid);
       if (DB.timer === timer) DB.timer = null; // a newer change may already be waiting its turn
       if (error) return DB.fail(error);
       DB.synced = now;
+      if (!DB.timer) {
+        delete S.unsaved;
+        keepCopy();
+      }
     }, 500));
   },
   async setBooking(s, status) {
     if (!LIVE) return true;
-    const { error } = await (await sbClient()).from('bookings').update({ status }).eq('id', s.id);
+    const { error } = await inOrder(async () => (await sbClient()).from('bookings').update({ status }).eq('id', s.id)).catch((error) => ({ error }));
     if (error) {
       DB.fail(error);
       return false;
@@ -1764,7 +2023,7 @@ const DB = {
       .is('read_at', null);
   },
   async apply(course, grade, rate, bio, name) {
-    const { error } = await (await sbClient()).from('tutor_applications').insert({ course, grade: grade === 'A-' ? 'A-' : 'A', rate, bio: bio || null, name: name || null });
+    const { error } = await (await sbClient()).from('tutor_applications').insert({ course, grade: grade === 'A-' ? 'A-' : 'A', rate, bio: bio || null, name: name.slice(0, 60) || null });
     if (error) DB.fail(error);
     return !error;
   },
@@ -1773,13 +2032,21 @@ const DB = {
 Object.assign(DB, TUTOR_DB);
 document.addEventListener('visibilitychange', () => !document.hidden && DB.refresh());
 window.addEventListener('online', () => DB.refresh());
+// no live connection (the plan's limit is reached, or bad signal): look for news every minute instead
+setInterval(() => !document.hidden && DB.live && DB.live.state !== 'joined' && DB.refresh(), 60000);
 
 async function boot() {
   history.replaceState({ depth: 0 }, '');
   if (LIVE && S.user) {
     setRoot(loadingScreen);
+    const mine = S.unsaved && Date.now() - S.unsaved.at < 864e5 && { uid: S.unsaved.uid, major: S.major, minor: S.minor, classes: S.classes, year: S.year }; // changed, then left before it saved
     try {
-      if (!(await DB.load())) S = fresh();
+      if (!(await soon(DB.load()))) S = fresh();
+      else if (mine && mine.uid === DB.uid) {
+        const { uid, ...theirs } = mine;
+        Object.assign(S, theirs);
+      }
+      delete S.unsaved; // save() below marks it again if the account still differs
     } catch (e) {
       console.error(e);
       return setRoot(offlineScreen); // never the sample people

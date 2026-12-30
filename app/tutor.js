@@ -19,7 +19,7 @@ function timesScreen(code, di = 0) {
     return [...m.values()].sort((a, b) => a.x.at - b.x.at);
   });
   const list = byDay[di];
-  return `${nav(code, 'Free times')}<header class="lt"><h1>Free times.</h1><p class="lede2">Pick a time with someone. They accept it, then you're booked.</p></header>
+  return `${nav(code, 'Free times')}<header class="lt"><h1>Free times</h1><p class="lede2">Pick a time with someone. They accept it, then you're booked.</p></header>
     <div class="days wk">${days
       .map(
         (d, i) =>
@@ -53,7 +53,7 @@ const openCount = (code) =>
     .reduce((n, t) => n + bookDays(t).reduce((m, d) => m + slotTimes(t, d.d).filter((x) => !isTaken(t, x.at)).length, 0), 0);
 const freeTimesRow = (code) => {
   const n = openCount(code);
-  return `<div class="group ftimes"><button class="row has-sq" data-act="openTimes" data-id="${code}"><span class="sq" style="background:var(--accent)">${ic('calendar-days')}</span><span class="rt"><b>Free times this week</b><span>${n ? plural(n, 'open time') + ' · pick one to ask' : 'None open right now'}</span></span>${ic('chevron-right', 'chev')}</button></div>`;
+  return `<div class="group ftimes"><button class="row" data-act="openTimes" data-id="${code}"><span class="rt"><b>Free times this week</b><span>${n ? plural(n, 'open time') + ' · pick one to ask' : 'None open right now'}</span></span>${ic('chevron-right', 'chev')}</button></div>`;
 };
 
 /* ---------- student: asking for a time (the booking sheet) ---------- */
@@ -75,6 +75,7 @@ function requestHTML() {
     times = day ? slotTimes(t, day.d) : [],
     x = times.find((x) => x.s === B.time);
   if (!B.format) B.format = t.formats[0] || 'In person';
+  B.on = day ? +day.d : null; // the date itself, in case a day drops off the list while this is open
   const when = day ? (day.label === 'Today' || day.label === 'Tomorrow' ? day.label.toLowerCase() : day.label) : '';
   return `<div class="grabber"></div><div class="sh-head">${av(t, 44)}<span class="rt"><b>Ask ${first(t)} for a time</b><span>${B.cid} · ${t.rate ? `$${t.rate} for 1 hour` : 'Free office hours'}</span></span><button class="x" data-act="closeSheet" aria-label="Close">${ic('x')}</button></div>
     ${
@@ -92,41 +93,84 @@ function requestHTML() {
     }`;
 }
 
-/* ---------- student: Sessions tab ---------- */
-function studentSessions() {
-  const all = S.sessions.filter((s) => T(s.ta) && !S.dismissed.includes(s.id)).sort((a, b) => a.when.localeCompare(b.when));
-  const list = all.filter((s) => !isPast(s)),
-    past = all.filter((s) => isPast(s) && ['booked', 'done'].includes(sesStatus(s))).reverse();
-  const pastRow = (s) => {
-    const t = T(s.ta),
-      n = S.rated[s.id];
-    return `<div class="row has-av sess">${av(t, 44)}<span class="rt"><b>${s.cid} · ${first(t)}</b><span>${s.label}, ${s.time}</span></span>${n ? `<span class="rating">${ic('star')}${n}</span>` : `<button class="btn secondary sm" data-act="rate" data-id="${s.id}">Rate</button>`}</div>`;
-  };
+/* ---------- student: Sessions, on the Classes page ---------- */
+// Only when, what, who and where (owner, 2026-12-29: "simple but look expensive ... only keep the key and important parts").
+// Price and Cancel are one tap away.
+const mySessions = () => S.sessions.filter((s) => T(s.ta) && !S.dismissed.includes(s.id)).sort((a, b) => a.when.localeCompare(b.when));
+const pastSessions = () => mySessions().filter((s) => isPast(s) && ['booked', 'done'].includes(sesStatus(s))).reverse();
+const isOff = (s) => ['declined', 'cancelled'].includes(sesStatus(s));
+const sesNote = (s) => {
+  const who = esc(first(T(s.ta)));
+  return { pending: `Waiting for ${who}`, declined: `${who} can't make it`, cancelled: `${who} cancelled` }[sesStatus(s)] || '';
+};
+// the page: a month like Apple's Calendar with a dot under each day that has a session, and every session listed beside it
+const CAL = { y: 0, m: 0, day: null }; // the month on show, and the day that is open (null: none)
+const dayOf = (at) => new Date(at).setHours(0, 0, 0, 0);
+const dot = (s) => `<i class="dot-s ${isOff(s) ? 'off' : isPast(s) ? 'past' : sesStatus(s) === 'pending' ? 'wait' : ''}"></i>`;
+// one session, the same everywhere on this page; the date is left out under a day that already says it
+function sesRow(s, dated = true) {
+  const [tag, act] = isPast(s) ? ['div', ''] : ['button', isOff(s) ? `data-act="newTime" data-cid="${s.cid}" data-id="${s.id}"` : `data-act="openSession" data-id="${s.id}"`];
+  return `<${tag} class="sx-row" ${act}><span class="sx-day">${dated ? `<b>${dateLong(new Date(s.at))}</b><span>${s.time}</span>` : `<b>${s.time}</b>`}</span><span class="sx-what"><b>${esc(shortName(s.cid))}</b><span>${esc(T(s.ta).name)}</span></span><span class="sx-where">${isOff(s) ? '<b>New time</b>' : esc(s.place)}</span></${tag}>`;
+}
+function calendar(list) {
+  if (!CAL.y) [CAL.y, CAL.m] = [new Date().getFullYear(), new Date().getMonth()];
+  const on = {};
+  list.forEach((s) => (on[dayOf(s.at)] ||= []).push(s));
+  const lead = new Date(CAL.y, CAL.m, 1).getDay(),
+    weeks = Math.ceil((lead + new Date(CAL.y, CAL.m + 1, 0).getDate()) / 7),
+    today = dayStart(0).getTime();
+  const cells = Array.from({ length: weeks * 7 }, (_, i) => {
+    const d = new Date(CAL.y, CAL.m, 1 - lead + i),
+      at = d.getTime(),
+      has = on[at];
+    const cls = `cal-d ${d.getMonth() === CAL.m ? '' : 'out'} ${at === today ? 'today' : ''} ${at === CAL.day && has ? 'sel' : ''}`;
+    if (!has) return `<span class="${cls}"><b>${d.getDate()}</b></span>`;
+    return `<button class="${cls} has" data-act="calDay" data-at="${at}" aria-pressed="${at === CAL.day}" aria-label="${dateLong(d)}, ${plural(has.length, 'session')}"><b>${d.getDate()}</b><span class="dots">${has.slice(0, 3).map(dot).join('')}</span></button>`;
+  });
+  const open = on[CAL.day];
+  return `<section class="cal"><header><h2>${new Date(CAL.y, CAL.m, 1).toLocaleDateString('en-US', { month: 'long' })} <span>${CAL.y}</span></h2><button data-act="calMonth" data-n="-1" aria-label="Month before">${ic('chevron-left')}</button><button data-act="calMonth" data-n="1" aria-label="Next month">${ic('chevron-right')}</button></header>
+    <div class="cal-w" aria-hidden="true">${['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d) => `<span>${d}</span>`).join('')}</div>
+    <div class="cal-g">${cells.join('')}</div>
+    ${open ? `<div class="cal-open"><h3>${new Date(CAL.day).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</h3>${open.map((s) => sesRow(s, false)).join('')}</div>` : ''}</section>`;
+}
+// it sits under the classes on the main page (owner, 2026-12-29: Classes and Sessions combined, "to optimize space")
+function sessionsPart() {
+  const list = mySessions().filter((s) => !isPast(s)),
+    past = pastSessions();
+  // the headings say what state a session is in, with the same dot the calendar uses
+  const part = (name, has) => (has.length ? `<section class="sx-part"><h2>${dot(has[0])}${name}</h2>${has.map((s) => sesRow(s)).join('')}</section>` : '');
+  const is = (st) => list.filter((s) => sesStatus(s) === st);
+  return `<div class="sx">${calendar([...past, ...list.filter((s) => !isOff(s))])}<div class="sx-all scrolls">${
+      list.length
+        ? part('Confirmed', is('booked')) + part('Waiting for a yes', is('pending')) + part("Tutor can't make it", list.filter(isOff))
+        : `<div class="sx-none"><h2>Nothing coming up</h2></div>`
+    }${past.length ? `<button class="sx-past" data-act="pastSessions">Past sessions${ic('chevron-right')}</button>` : ''}</div></div>`;
+}
+// the session window that is open keeps up when its session changes (saved, accepted, turned down)
+let sesWindow = null;
+function keepSession() {
+  if (!sesWindow || sesWindow.el !== sheetEl) return (sesWindow = null);
+  // a refresh makes new copies of the sessions, so find it again by its id
+  const s = S.sessions.includes(sesWindow.s) ? sesWindow.s : S.sessions.find((x) => x.id === sesWindow.s.id);
+  if (!s || isOff(s)) return closeSheet(); // its row now says what happened
+  sesWindow.s = s;
+  if (sesWindow.was === s.id + sesStatus(s)) return;
+  sesWindow.was = s.id + sesStatus(s);
+  setSheet(sessionHTML(s));
+}
+function sessionHTML(s) {
+  const line = (k, v) => `<div><dt>${k}</dt><dd>${v}</dd></div>`;
+  return `<div class="grabber"></div><div class="sh-head"><span class="rt"><b>${esc(shortName(s.cid))}</b><span>${esc(T(s.ta).name)}</span></span><button class="x" data-act="closeSheet" aria-label="Close">${ic('x')}</button></div>
+    <dl class="sx-facts">${line('When', `${s.label}, ${s.time}`)}${line('Where', esc(s.place))}${line('Price', s.rate ? `$${s.rate}` : 'Free')}${line('Status', sesNote(s) || 'Confirmed')}</dl>
+    <button class="btn secondary block" data-act="cancelSession" data-id="${s.id}">Cancel session</button>
+    <p class="fine">Please cancel at least 2 hours ahead.</p>`;
+}
+function pastHTML() {
   const row = (s) => {
-    const t = T(s.ta),
-      st = sesStatus(s);
-    const tag =
-      st === 'pending'
-        ? `<span class="st pend">${ic('hourglass')}Waiting for ${esc(first(t))} to accept</span>`
-        : st === 'cancelled'
-          ? `<span class="st no">${ic('circle-x')}${esc(first(t))} cancelled this one</span>`
-        : st === 'declined'
-          ? `<span class="st no">${ic('circle-x')}${esc(first(t))} can't make this time</span>`
-          : `<span class="st ok">${ic('circle-check')}Booked</span>`;
-    const btn =
-      st === 'declined' || st === 'cancelled'
-        ? `<button class="cancel" data-act="newTime" data-id="${s.id}" data-cid="${s.cid}">New time</button>`
-        : `<button class="cancel" data-act="cancelSession" data-id="${s.id}">Cancel</button>`;
-    return `<div class="row has-av sess">${av(t, 44)}<span class="rt"><b>${s.cid} · ${first(t)}</b><span>${s.label}, ${s.time}</span><span class="next">${ic(s.format === 'Zoom' ? 'video' : 'map-pin')} ${esc(s.place)}${s.rate ? ` · $${s.rate}` : ' · Free'}</span>${tag}</span>${btn}</div>`;
+    const n = S.rated[s.id];
+    return `<div class="sx-row was"><span class="sx-what"><b>${esc(shortName(s.cid))}</b><span>${esc(T(s.ta).name)}, ${MONTHS[new Date(s.at).getMonth()]} ${new Date(s.at).getDate()}</span></span>${n ? `<span role="img" aria-label="You gave ${plural(n, 'star')}">${stars(n)}</span>` : `<button class="btn secondary sm" data-act="rate" data-id="${s.id}">Rate</button>`}</div>`;
   };
-  return (
-    `${phoneLogo}<header class="lt"><h1>Sessions</h1></header>` +
-    (list.length || past.length
-      ? `<h2 class="glabel">Upcoming.</h2>${list.length ? `<div class="group">${list.map(row).join('')}</div>
-       <p class="foot">A time is booked once your TA or tutor accepts it. Cancel at least 2 hours ahead so someone else can take the spot.</p>` : '<div class="group pad muted">Nothing coming up.</div>'}
-       ${past.length ? `<h2 class="glabel">Past.</h2><div class="group">${past.map(pastRow).join('')}</div>` : ''}`
-      : `<div class="empty">${ic('calendar')}<h3>No sessions yet</h3>Pick a free time with a TA from any of your classes.<br><button class="btn primary" data-act="tab" data-k="classes">Find a TA</button></div>`)
-  );
+  return `<div class="grabber"></div><div class="sh-head"><span class="rt"><b>Past sessions</b></span><button class="x" data-act="closeSheet" aria-label="Close">${ic('x')}</button></div><div class="sx-list">${pastSessions().map(row).join('')}</div>`;
 }
 
 /* ---------- student: rating a finished session ---------- */
@@ -164,76 +208,84 @@ function todayScreen() {
     reqs = S.reqs.filter((r) => r.status === 'pending' && r.at > now),
     up = S.reqs.filter((r) => r.status === 'booked' && r.at > now - 36e5),
     done = S.reqs.filter((r) => r.status === 'booked' && r.at <= now - 36e5);
-  const head = (r) =>
-    `${av(who(r.sid), 44)}<span class="rt"><b>${esc(who(r.sid).name)} · ${r.cid}</b><span>${whenLabel(r.at)}</span><span class="next">${ic(r.format === 'Zoom' ? 'video' : 'map-pin')} ${esc(r.place || r.format)}</span>`;
+  const row = (r, acts) =>
+    `<div class="row ses">${dateBox(r.at)}<span class="rt"><b>${esc(who(r.sid).name)}</b><span>${esc(shortName(r.cid))}</span><span>${clock(r.at)}, ${esc(r.place || r.format)}</span></span><span class="end acts">${acts}</span></div>`;
   const note = !me.hours.length
     ? `<div class="group pad tnote">${ic('calendar-plus')}<span>Add the hours you're free so students can ask for a time.<br><button class="btn primary sm" data-act="addHours">Add free hours</button></span></div>`
     : me.taking === false
       ? `<div class="group pad tnote">${ic('pause')}<span>You're not taking new requests.<br><button class="btn primary sm" data-act="toggleTaking">Turn back on</button></span></div>`
       : '';
-  return `${phoneLogo}<header class="lt"><h1>Today</h1></header>${note}
-    <h2 class="glabel">Requests. <span>${reqs.length ? 'Accept the ones you want.' : ''}</span></h2>${
+  return `${phoneLogo}<header class="lt"><h1>Today</h1></header><div class="ag">${note}<div class="agcols"><section>
+    <h2 class="glabel">Requests ${reqs.length ? '<span>Accept the ones you want</span>' : ''}</h2>${
       reqs.length
-        ? `<div class="group">${reqs.map((r) => `<div class="row has-av sess">${head(r)}<span class="acts"><button class="btn primary sm" data-act="accept" data-id="${r.id}">Accept</button><button class="btn secondary sm" data-act="decline" data-id="${r.id}">Decline</button></span></span></div>`).join('')}</div>`
+        ? `<div class="group">${reqs.map((r) => row(r, `<button class="btn primary sm" data-act="accept" data-id="${r.id}">Accept</button><button class="btn secondary sm" data-act="decline" data-id="${r.id}">Decline</button>`)).join('')}</div>`
         : `<div class="group pad muted">No new requests. Students ask for times inside your free hours.</div>`
     }
-    <h2 class="glabel">Coming up.</h2>${
+    </section><section><h2 class="glabel">Coming up</h2>${
       up.length
-        ? `<div class="group">${up.map((r) => `<div class="row has-av sess">${head(r)}<span class="acts"><button class="btn secondary sm" data-act="openTChat" data-id="${r.sid}" data-cid="${r.cid}">Message</button></span></span><button class="cancel" data-act="tCancel" data-id="${r.id}">Cancel</button></div>`).join('')}</div>`
+        ? `<div class="group">${up.map((r) => row(r, `<button class="btn secondary sm" data-act="openTChat" data-id="${r.sid}" data-cid="${r.cid}">Message</button><button class="cancel" data-act="tCancel" data-id="${r.id}">Cancel</button>`)).join('')}</div>`
         : `<div class="group pad muted">Nothing booked yet.</div>`
     }
-    ${done.reduce((n, r) => n + owed(r), 0) ? `<h2 class="glabel">This month.</h2><div class="group pad earned"><b>$${done.reduce((n, r) => n + owed(r), 0)}</b><span>earned from ${plural(done.length, 'session')}</span></div>` : ''}`;
+    </section></div>${done.reduce((n, r) => n + owed(r), 0) ? `<h2 class="glabel">This month</h2><div class="group pad earned"><b>$${done.reduce((n, r) => n + owed(r), 0)}</b><span>earned from ${plural(done.length, 'session')}</span></div>` : ''}</div>`;
 }
 
 /* ---------- tutor: Messages ---------- */
-function tInbox() {
-  const ids = Object.keys(S.tthreads)
+const tChatIds = () =>
+  Object.keys(S.tthreads)
     .filter((sid) => S.tthreads[sid].msgs.length)
     .sort((a, b) => S.tthreads[b].at - S.tthreads[a].at);
-  const seen = new Set(ids),
+const tChatRow = (sid, on) => threadRow(who(sid), S.tthreads[sid], 'openTChat', sid, on);
+function tInbox() {
+  const ids = tChatIds(),
+    seen = new Set(ids),
     open = S.reqs.filter((r) => !seen.has(r.sid) && seen.add(r.sid)); // students who asked for a time but haven't written
-  const chatRow = (sid) => {
-    const th = S.tthreads[sid],
-      last = th.msgs[th.msgs.length - 1];
-    return `<button class="row has-av" data-act="openTChat" data-id="${sid}" data-cid="${th.cid || ''}">${av(who(sid), 48)}<span class="rt"><b>${esc(who(sid).name)}${th.unread ? '<span class="unread"></span>' : ''}</b><span>${last.me ? 'You: ' : ''}${esc(last.text)}</span></span>${ic('chevron-right', 'chev')}</button>`;
-  };
   const newRow = (r) =>
-    `<button class="row has-av" data-act="openTChat" data-id="${r.sid}" data-cid="${r.cid}">${av(who(r.sid), 48)}<span class="rt"><b>${esc(who(r.sid).name)}</b><span>${r.cid} · ${whenLabel(r.at)}</span></span><span class="say">Message</span></button>`;
+    `<button class="row thread" data-act="openTChat" data-id="${r.sid}" data-cid="${r.cid}">${av(who(r.sid), 48)}<span class="rt"><b>${esc(who(r.sid).name)}</b><span>${esc(shortName(r.cid))}, ${whenLabel(r.at).replace(' · ', ' at ')}</span></span><span class="say">Message</span></button>`;
   return `${phoneLogo}<header class="lt"><h1>Messages</h1></header>
-    <div class="msgcols"><section><h2 class="glabel">Your students. <span>They asked you for a time.</span></h2>${open.length ? `<div class="group">${open.map(newRow).join('')}</div>` : '<div class="group pad muted">Students who ask you for a time show up here to message.</div>'}</section>
-    ${chatsArea(ids.map(chatRow))}</div>`;
+    <div class="msgcols"><section><h2 class="glabel">Your students <span>They asked you for a time</span></h2><div class="scrolls">${open.length ? `<div class="group">${open.map(newRow).join('')}</div>` : '<div class="group pad muted">Students who ask you for a time show up here to message.</div>'}</div></section>
+    ${chatsArea(ids.map((sid) => tChatRow(sid)))}</div>`;
 }
 function tChat(sid) {
   const p = who(sid),
     th = S.tthreads[sid] || { msgs: [] };
-  return `<div class="chat"><div class="nav"><button class="back" data-act="back">${ic('chevron-left')}<span>Back</span></button><span class="nav-title nav-person">${av(p, 32)}${esc(p.name)}</span><span></span></div>
-    <div class="msgs"><p class="stamp">Student${th.cid ? ' · ' + esc(th.cid) : ''}</p>${th.msgs.map((m) => `<div class="bub ${m.me ? 'me' : ''}">${esc(m.text)}</div>`).join('')}</div>
-    <form class="composer" data-form="tsend" data-id="${sid}"><input placeholder="Reply to ${esc(p.name)}" autocomplete="off"><button aria-label="Send">${ic('arrow-up')}</button></form></div>`;
+  return chatPage(
+    tChatIds().map((k) => tChatRow(k, k === sid)).join(''),
+    p,
+    `Student${th.cid ? ', ' + course(th.cid).title : ''}`,
+    th.msgs,
+    `<form class="composer" data-form="tsend" data-id="${sid}"><input placeholder="Reply to ${esc(p.name)}" maxlength="2000" autocomplete="off"><button aria-label="Send">${ic('arrow-up')}</button></form>`,
+  );
 }
 
 /* ---------- tutor: My listing ---------- */
-const RATES = [0, 10, 15, 20, 25, 30, 40];
+const RATES = [0, 10, 15, 20, 25, 30],
+  MAX_RATE = 200; // the database takes whole dollars up to this
+const TOO_HIGH = `The most you can charge is $${MAX_RATE} an hour.`;
+// the usual prices, or a tutor's own (owner, 2026-12-29: "some people may choose more than $30 an hour"). on = which form it's in
+const rateRow = (rate, own, on) =>
+  `${RATES.map((r) => `<button class="opt ${own === '' && rate === r ? 'on' : ''}" data-act="setRate" data-r="${r}" data-on="${on}">${r ? '$' + r : 'Free'}</button>`).join('')}<label class="opt own ${own === '' ? '' : 'on'}"><span>$</span><input data-own="${on}" inputmode="numeric" maxlength="3" autocomplete="off" placeholder="Your own" aria-label="Your own price per hour, in dollars" value="${esc(own)}"></label>`;
+let ownSave; // a price typed on My listing saves a moment after they leave the box, unless they tapped one of the usual ones
 function listing() {
   const me = meNow(),
     on = me.taking !== false;
   return `${phoneLogo}<header class="lt"><h1>My listing</h1></header>
     <div class="group"><button class="row kv" data-act="toggleTaking"><span class="rt"><b>Taking new students</b><span>${on ? 'Students can ask for your free times' : 'Off. No new requests'}</span></span><span class="switch ${on ? 'on' : ''}"></span></button></div>
-    <h2 class="glabel">About you.</h2><div class="group"><button class="row kv" data-act="editAbout"><span class="rt"><b>${esc(me.name)}${me.year ? ` · ${esc(me.year)}` : ''}</b><span>${esc(me.bio || 'Say what you help with')}</span></span>${ic('chevron-right', 'chev')}</button></div>
-    <h2 class="glabel">Classes.</h2><div class="group">${me.courses
+    <h2 class="glabel">About you</h2><div class="group"><button class="row kv" data-act="editAbout"><span class="rt"><b>${esc(me.name)}${me.year ? ` · ${esc(me.year)}` : ''}</b><span>${esc(me.bio || 'Say what you help with')}</span></span>${ic('chevron-right', 'chev')}</button></div>
+    <h2 class="glabel">Classes</h2><div class="group">${me.courses
       .map((k) => {
         const c = course(k);
-        return `<div class="row has-sq"><span class="sq" style="background:${c.color}">${c.short}</span><span class="rt"><b>${c.code}</b><span>${esc(c.title)}</span></span><span class="grade">${me.grades && me.grades[k] ? 'Got an ' + me.grades[k] : 'TA'}</span></div>`;
+        return `<div class="row has-sq">${callNo(k)}<span class="rt"><b>${esc(shortName(c.code))}</b></span><span class="grade">${me.grades && me.grades[k] ? 'Got an ' + me.grades[k] : 'TA'}</span></div>`;
       })
       .join(
         '',
-      )}${S.tutor && S.tutor.status === 'pending' ? `<div class="row has-sq"><span class="sq" style="background:var(--text3)">${ic('hourglass')}</span><span class="rt"><b>${esc(S.tutor.cid)}</b><span>In review</span></span></div>` : ''}
+      )}${S.tutor && S.tutor.status === 'pending' ? `<div class="row has-sq">${callNo(S.tutor.cid)}<span class="rt"><b>${esc(shortName(S.tutor.cid))}</b><span>In review</span></span></div>` : ''}
       <button class="row add" data-act="becomeTutor">${ic('plus')}<span>Add a class</span></button></div>
     ${
       me.kind === 'tutor'
-        ? `<h2 class="glabel">Price per hour.</h2><div class="chiprow padx">${RATES.map((r) => `<button class="opt ${me.rate === r ? 'on' : ''}" data-act="setRate" data-r="${r}">${r ? '$' + r : 'Free'}</button>`).join('')}</div>`
+        ? `<h2 class="glabel">Price per hour</h2><div class="chiprow padx">${rateRow(me.rate, RATES.includes(me.rate) ? '' : String(me.rate), 'listing')}</div>`
         : ''
     }
-    <h2 class="glabel">Free hours.</h2><div class="group">${me.hours
+    <h2 class="glabel">Free hours</h2><div class="group">${me.hours
       .map(
         (h, i) =>
           `<div class="row hrow"><span class="day">${h[0]}</span><span class="rt"><b style="font-weight:500">${h[1]}</b><span>${ic(h[2] === 'Zoom' ? 'video' : 'map-pin')}${esc(h[2])}</span></span><button class="x" data-act="delHours" data-i="${i}" aria-label="Remove ${h[0]} ${h[1]}">${ic('x')}</button></div>`,
@@ -243,7 +295,7 @@ function listing() {
     ${accountGroup('Use TutorU as a student')}`;
 }
 function accountGroup(switchLabel) {
-  return `<h2 class="glabel">Account.</h2><div class="group">
+  return `<h2 class="glabel">Account</h2><div class="group">
       <div class="row"><span class="rt"><b>${esc(S.user.email)}</b><span>${ic('badge-check')}Email confirmed</span></span></div>
       ${S.admin ? `<button class="row kv" data-act="openApprove"><span class="rt"><b>Approve tutors</b></span>${ic('chevron-right', 'chev')}</button>` : ''}
       <button class="row kv" data-act="switchMode"><span class="rt"><b>${switchLabel}</b></span>${ic('chevron-right', 'chev')}</button></div>
@@ -256,7 +308,7 @@ function tutorStart() {
   const body =
     a && a.status === 'pending'
       ? `<div class="group pad"><b>You're in review.</b><br>${esc(a.cid)}. We check your grade, usually within 2 days. Your tutor tabs open here once you're approved.</div>`
-      : `<div class="group pad">${a && a.status === 'rejected' ? `Your ${esc(a.cid)} application wasn't approved. You can apply for another class.<br><br>` : ''}Tutor any Ohio State class you got an A or A- in. Set your price and free hours, and accept the students you want.</div>
+      : `<div class="group pad">${a && a.status === 'rejected' ? `Your ${esc(a.cid)} application wasn't approved. You can apply for another class.<br><br>` : ''}Tutor any class you got an A or A- in. Set your price and free hours, and accept the students you want.</div>
          <div class="addclass"><button class="btn primary block" data-act="becomeTutor">Apply to tutor</button></div>`;
   return `<header class="lt"><h1>Tutor with TutorU.</h1></header>${body}${accountGroup('Use TutorU as a student')}`;
 }
@@ -282,19 +334,17 @@ function applyHTML(step) {
   if (step === 'done')
     return `<div class="grabber"></div><div class="done"><div class="tick">${ic('check')}</div><h2>Sent for review</h2><p>We check your grade, usually within 2 days. ${S.mine ? 'The class shows on your listing once it’s approved.' : 'Your tutor tabs open once you’re approved.'}</p><button class="btn primary block" data-act="closeSheet">Done</button></div>`;
   return `<div class="grabber"></div><div class="sh-head"><span class="rt"><b>${S.mine ? 'Add a class' : 'Become a tutor'}</b><span>Tutor classes you got an A or A- in.</span></span><button class="x" data-act="closeSheet" aria-label="Close">${ic('x')}</button></div>
-    ${S.mine || S.user.name ? '' : `<h3 class="sh-label">Your name</h3><input class="field" id="tName" placeholder="First and last name" value="${esc(TP.name)}" autocomplete="name">`}
+    ${S.mine || S.user.name ? '' : `<h3 class="sh-label">Your name</h3><input class="field" id="tName" maxlength="60" placeholder="First and last name" value="${esc(TP.name)}" autocomplete="name">`}
     <h3 class="sh-label">Class</h3>${
       TP.cid
         ? `<button class="opt on picked" data-act="tClear"><span class="rt"><b>${esc(TP.cid)}</b><span>${esc(course(TP.cid).title)}</span></span>${ic('x')}</button>`
         : `<input class="field" id="tFind" data-input="tfind" placeholder="Search, like ACCTMIS 2200" autocomplete="off"><div class="js-tres"></div>`
     }
     <h3 class="sh-label">Your grade</h3><div class="chiprow">${['A', 'A-'].map((g) => `<button class="opt ${TP.grade === g ? 'on' : ''}" data-act="tSet" data-k="grade" data-v="${g}">${g}</button>`).join('')}</div>
-    <h3 class="sh-label">Price per hour</h3><div class="chiprow">${RATES.slice(0, 6)
-      .map((r) => `<button class="opt ${TP.rate === r ? 'on' : ''}" data-act="tSet" data-k="rate" data-v="${r}">${r ? '$' + r : 'Free'}</button>`)
-      .join('')}</div>
-    <h3 class="sh-label">About you</h3><textarea class="field" id="tBio" placeholder="What you help with and how you teach it">${esc(TP.bio)}</textarea>
+    <h3 class="sh-label">Price per hour</h3><div class="chiprow">${rateRow(TP.rate, TP.own, 'apply')}</div>
+    <h3 class="sh-label">About you</h3><textarea class="field" id="tBio" maxlength="1000" placeholder="What you help with and how you teach it">${esc(TP.bio)}</textarea>
     <p class="err">${esc(TP.err || '')}</p>
-    <button class="btn primary block" data-act="submitApply">Send for review</button>`;
+    <button class="btn primary block" data-act="submitApply" ${TP.busy ? 'disabled' : ''}>${TP.busy ? 'Sending...' : 'Send for review'}</button>`;
 }
 function tpKeep() {
   const n = document.getElementById('tName'),
@@ -362,6 +412,7 @@ const TUTOR_ACT = {
   sendReview() {
     R.body = document.getElementById('rBody').value.trim();
     const s = S.sessions.find((x) => x.id === R.id);
+    if (!R.stars || !s || S.rated[s.id]) return;
     S.rated[s.id] = R.stars;
     if (LIVE) DB.review(s, R.stars, R.body);
     else {
@@ -401,9 +452,13 @@ const TUTOR_ACT = {
   },
   sendRequest() {
     const t = T(B.ta),
-      day = bookDays(t)[B.day],
+      day = bookDays(t).find((x) => +x.d === B.on),
       x = day && slotTimes(t, day.d).find((y) => y.s === B.time);
-    if (!x || isTaken(t, x.at)) return;
+    if (!x || isTaken(t, x.at)) {
+      B.day = B.time = null;
+      setSheet(requestHTML());
+      return toast('That time just went. Pick another.');
+    }
     const place = placeAt(t, x, B.format),
       d = x.at;
     const s = {
@@ -424,6 +479,7 @@ const TUTOR_ACT = {
     else
       setTimeout(() => {
         // sample TAs accept on their own after a moment
+        if (!S.sessions.includes(s)) return; // cancelled meanwhile
         s.status = 'booked';
         changed();
         redrawTop();
@@ -435,6 +491,24 @@ const TUTOR_ACT = {
     setSheet(
       `<div class="grabber"></div><div class="done"><div class="tick">${ic('send')}</div><h2>Request sent.</h2><p>${B.cid} with ${t.name}<br>${s.label} · ${s.time}<br>${esc(place)}</p><p class="fine">${first(t)} will accept it or decline. We'll email you as soon as they do.</p><button class="btn primary block" data-act="closeSheet">Done</button></div>`,
     );
+  },
+  openSession(d) {
+    const s = S.sessions.find((x) => x.id === d.id);
+    if (!s) return;
+    openSheet(sessionHTML(s));
+    sesWindow = { s, el: sheetEl, was: s.id + sesStatus(s) };
+  },
+  calMonth(d) {
+    const m = new Date(CAL.y, CAL.m + +d.n, 1);
+    Object.assign(CAL, { y: m.getFullYear(), m: m.getMonth(), day: null });
+    redrawTop();
+  },
+  calDay(d) {
+    CAL.day = CAL.day === +d.at ? null : +d.at;
+    redrawTop();
+  },
+  pastSessions() {
+    openSheet(pastHTML());
   },
   newTime(d) {
     S.dismissed.push(d.id);
@@ -470,21 +544,46 @@ const TUTOR_ACT = {
     });
   },
   openTChat(d) {
+    const beside = cur()._fn === tChat;
+    if (beside && cur()._args[0] === d.id) return; // already open
     if (!S.tthreads[d.id]) S.tthreads[d.id] = { msgs: [], at: Date.now(), cid: d.cid || '' };
     if (S.tthreads[d.id].unread) {
       S.tthreads[d.id].unread = false;
       DB.markTRead(d.id);
     }
     save();
-    push(tChat, d.id);
+    (beside ? swap : push)(tChat, d.id);
     changed();
     cur().scrollTop = 1e6;
+    DB.older(S.tthreads, d.id, S.mine, d.id);
   },
   toggleTaking() {
     DB.updateMe({ taking: meNow().taking === false });
   },
   setRate(d) {
-    DB.updateMe({ rate: +d.r });
+    clearTimeout(ownSave);
+    if (d.on === 'listing') return DB.updateMe({ rate: +d.r });
+    tpKeep();
+    Object.assign(TP, { rate: +d.r, own: '' });
+    setSheet(applyHTML());
+  },
+  // typed: the box lights up in place of the usual prices
+  ownRate(box) {
+    box.value = box.value.replace(/\D/g, '').replace(/^0+(?=\d)/, '');
+    const own = box.value,
+      row = box.closest('.chiprow');
+    row.querySelectorAll('button').forEach((b) => b.classList.toggle('on', own === '' && box.dataset.own === 'apply' && +b.dataset.r === TP.rate));
+    row.querySelector('.own').classList.toggle('on', own !== '');
+    if (box.dataset.own === 'apply') TP.own = own;
+  },
+  // finished typing on My listing
+  saveOwn(v) {
+    clearTimeout(ownSave);
+    ownSave = setTimeout(() => {
+      if (v !== '' && +v <= MAX_RATE) return DB.updateMe({ rate: +v });
+      if (v !== '') toast(TOO_HIGH);
+      if (cur() && cur()._fn === listing) redrawTop(); // back to the price they had
+    }, 300);
   },
   addHours() {
     H = { day: null, from: 7, to: 9, fmt: 'In person', place: campusPlace(meNow()) === 'Campus' ? '' : campusPlace(meNow()), err: '' };
@@ -546,7 +645,11 @@ const TUTOR_ACT = {
     DB.loadApps().then(() => cur() && cur()._fn === approveScreen && redrawTop());
   },
   async decideApp(d) {
-    const ok = await DB.decideApp(d.id, d.s);
+    const a = APPS.find((x) => x.id === d.id);
+    if (!a || a.busy) return; // already on its way
+    a.busy = true;
+    const ok = await soon(DB.decideApp(d.id, d.s)).catch((e) => DB.fail(e));
+    a.busy = false;
     if (!ok) return;
     APPS = APPS.filter((a) => a.id !== d.id);
     redrawTop();
@@ -566,20 +669,27 @@ const TUTOR_ACT = {
   },
   tSet(d) {
     tpKeep();
-    TP[d.k] = d.k === 'rate' ? +d.v : d.v;
+    TP[d.k] = d.v;
     setSheet(applyHTML());
   },
   async submitApply() {
     tpKeep();
-    TP.err = !S.mine && !TP.name.trim() ? 'Add your name.' : !TP.cid ? 'Pick the class you want to tutor.' : '';
+    TP.err = !S.mine && !TP.name.trim() ? 'Add your name.' : !TP.cid ? 'Pick the class you want to tutor.' : S.tutor && S.tutor.status === 'pending' && S.tutor.cid === TP.cid ? 'You already sent that class. We\'re checking it now.' : S.mine && meNow().courses.includes(TP.cid) ? 'You already tutor that class.' : +TP.own > MAX_RATE ? TOO_HIGH : '';
     if (TP.err) return setSheet(applyHTML());
     if (TP.busy) return; // a second tap never sends it twice
     const tp = TP,
       sheet = sheetEl;
     tp.busy = true;
-    const sent = !LIVE || (await DB.apply(tp.cid, tp.grade, tp.rate, tp.bio.trim(), tp.name.trim()));
+    setSheet(applyHTML());
+    const sent = !LIVE || (await soon(DB.apply(tp.cid, tp.grade, tp.own === '' ? tp.rate : +tp.own, tp.bio.trim(), tp.name.trim())).catch((e) => DB.fail(e)));
     tp.busy = false;
-    if (!sent) return;
+    if (!sent) {
+      if (sheetEl === sheet) {
+        tpKeep();
+        setSheet(applyHTML()); // everything they typed is still there
+      }
+      return;
+    }
     S.tutor = { cid: tp.cid, status: 'pending' };
     changed();
     redrawTop();
@@ -589,20 +699,28 @@ const TUTOR_ACT = {
 
 /* ---------- database calls for all of the above ---------- */
 const TUTOR_DB = {
-  async loadTaken() {
-    if (!DB_HELPERS || !DB_HELPERS.length) return;
-    const { data, error } = await (await sbClient()).rpc('tutoru_taken', { ids: DB_HELPERS.map((t) => t.id) });
+  // times already asked for: of everyone here, or just these people. True if something changed.
+  async loadTaken(ids = (DB_HELPERS || []).map((t) => t.id)) {
+    if (!ids.length) return false;
+    const { data, error } = await (await sbClient()).rpc('tutoru_taken_times', { ids });
     if (error) throw error;
-    TAKEN.clear();
-    data.forEach((r) => TAKEN.add(r.helper_id + '|' + Date.parse(r.starts_at)));
+    return DB.setTaken(ids, data);
+  },
+  setTaken(ids, rows) {
+    const only = new Set(ids),
+      was = [...TAKEN].filter((k) => only.has(k.split('|')[0])),
+      now = new Set(rows.flatMap((r) => r.times.map((t) => r.helper_id + '|' + Date.parse(t))));
+    was.forEach((k) => TAKEN.delete(k));
+    now.forEach((k) => TAKEN.add(k));
+    return was.length !== now.size || was.some((k) => !now.has(k));
   },
   async loadTutor(stale) {
     const c = await sbClient(),
       from = dayStart(0);
     from.setDate(1);
     const [b, m, n] = await Promise.all([
-      c.from('bookings').select('*').eq('helper_id', S.mine).in('status', ['pending', 'booked']).gte('starts_at', from.toISOString()).order('starts_at'),
-      c.from('messages').select('*').eq('helper_id', S.mine).order('created_at'),
+      c.from('bookings').select('id,student_id,course,starts_at,rate,status,format,place').eq('helper_id', S.mine).in('status', ['pending', 'booked']).gte('starts_at', from.toISOString()).order('starts_at'),
+      c.rpc('tutoru_tutor_chats'), // the newest 50 messages of each chat
       c.rpc('tutoru_my_students'),
     ]);
     if (stale && stale()) return 'stale';
@@ -619,14 +737,16 @@ const TUTOR_DB = {
       format: r.format,
       place: r.place || '',
     }));
+    const had = S.tthreads;
     S.tthreads = {};
     m.data.forEach((r) => {
       const th = S.tthreads[r.student_id] || (S.tthreads[r.student_id] = { msgs: [], cid: r.course, at: 0 });
       const me = r.sender_id === DB.uid;
-      th.msgs.push({ me, text: r.body });
+      th.msgs.push({ me, text: r.body, dbId: r.id, at: Date.parse(r.created_at) });
       th.at = Date.parse(r.created_at);
       if (!me && !r.read_at) th.unread = true;
     });
+    DB.keepOlder(had, S.tthreads);
   },
   refreshTutor() {
     clearTimeout(DB.rt);
@@ -658,6 +778,7 @@ const TUTOR_DB = {
     const t = T(s.ta),
       n = t ? first(t) : 'Your tutor';
     const own = r.cancelled_by === DB.uid; // cancelled by themselves on another device
+    if (['declined', 'cancelled'].includes(r.status)) TAKEN.delete(s.ta + '|' + s.at); // that time is open again
     if (r.status === 'cancelled' && (own || !r.cancelled_by)) S.sessions = S.sessions.filter((x) => x !== s);
     else s.status = r.status;
     const msg = {
@@ -677,17 +798,26 @@ const TUTOR_DB = {
       .single();
     if (error) {
       S.sessions = S.sessions.filter((x) => x !== s);
+      closeSheet(); // it says "Request sent.", and it wasn't
       changed();
       redrawTop();
       if (error.code === '23505') {
         TAKEN.add(s.ta + '|' + s.at);
         return toast('Someone just asked for that time. Pick another.');
       }
+      if (error.code === '42501') {
+        // the database said no: they stopped taking requests, or the time just passed
+        LISTS.expire(s.ta);
+        LISTS.want(s.cid); // fetches the class again and redraws
+        redrawTop();
+        return toast("That time isn't open anymore. Pick another.");
+      }
       return DB.fail(error);
     }
     s.id = data.id;
     TAKEN.add(s.ta + '|' + s.at);
-    save();
+    changed();
+    redrawTop(); // the Cancel button now knows the real session
   },
   async markTRead(sid) {
     await (await sbClient())
@@ -709,9 +839,9 @@ const TUTOR_DB = {
     Object.assign(me, fields);
     changed();
     redrawTop();
-    const { error } = await (await sbClient()).from('helpers').update(fields).eq('id', S.mine);
+    const { error } = await inOrder(async () => (await sbClient()).from('helpers').update(fields).eq('id', S.mine)).catch((error) => ({ error }));
     if (error) {
-      Object.assign(me, old);
+      Object.keys(fields).forEach((k) => me[k] === fields[k] && (me[k] = old[k])); // unless it was changed again since
       changed();
       redrawTop();
       DB.fail(error);
@@ -719,7 +849,7 @@ const TUTOR_DB = {
   },
   async loadApps() {
     const c = await sbClient();
-    const { data, error } = await c.from('tutor_applications').select('*').eq('status', 'pending').order('created_at');
+    const { data, error } = await c.from('tutor_applications').select('id,user_id,course,grade,rate,bio,name,created_at').eq('status', 'pending').order('created_at').limit(200);
     if (error) return DB.fail(error);
     const ids = [...new Set(data.map((a) => a.user_id))];
     const { data: ps } = ids.length ? await c.from('profiles').select('id,email').in('id', ids) : { data: [] };
