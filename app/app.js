@@ -384,7 +384,7 @@ function drawTabs() {
   const dot = (k) =>
     (k === 'messages' || k === 'tmsgs') && unread ? unread : k === 'sessions' && live ? live : k === 'today' && asks ? asks : 0;
   // the logo shows on a computer and always goes to the website's home page
-  const logo = `<a class="brand" href="../" aria-label="TutorU home page"><img src="icons/logo.svg" alt=""><span>TutorU</span></a>`;
+  const logo = `<a class="brand" href="../" aria-label="TutorU home page"><img class="tu" src="icons/tu.svg" alt=""><img class="word" src="icons/wordmark.svg" alt=""></a>`;
   document.getElementById('tabbar').innerHTML = logo + (tv ? TTABS : TABS)
     .map(([k, i, l]) => `<button class="t-${k} ${S.tab === k ? 'on' : ''}" ${S.tab === k ? 'aria-current="page"' : ''} data-act="tab" data-k="${k}">${ic(i)}<span>${l}</span>${dot(k) ? `<span class="dot">${dot(k)}</span>` : ''}</button>`)
     .join('');
@@ -796,7 +796,7 @@ function classesStep(fromProfile) {
 
 /* ---------- main screens ---------- */
 // on a phone the logo sits at the top of each main page (on a computer it's in the left bar); both go to the website's home page
-const phoneLogo = '<a class="mbrand" href="../" aria-label="TutorU home page"><img src="icons/logo.svg" alt=""><span>TutorU</span></a>';
+const phoneLogo = '<a class="mbrand" href="../" aria-label="TutorU home page"><img src="icons/wordmark.svg" alt=""></a>';
 function home() {
   const top = myTAs()
     .sort((a, b) => byStars(a[0], b[0]))

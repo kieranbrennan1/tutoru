@@ -1943,16 +1943,14 @@ a.row {
 /* over the class wall it sits on its own piece of glass */
 .screen:has(.a-hero) .mbrand {
   margin: 10px 0 0 12px;
-  padding: 0 16px 0 7px;
+  padding: 0 16px;
   border-radius: 22px;
   background: rgba(255, 255, 255, 0.82);
   backdrop-filter: blur(9px);
   -webkit-backdrop-filter: blur(9px);
 }
 .mbrand img {
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
+  height: 24px;
 }
 .mbrand + .lt {
   padding-top: 8px;
@@ -2069,7 +2067,7 @@ a.row {
     letter-spacing: -0.02em;
     text-decoration: none;
   }
-  #tabbar .brand img {
+  #tabbar .brand .tu {
     width: 38px;
     height: 38px;
     flex: none;
@@ -2091,10 +2089,23 @@ a.row {
     width: 22px;
     height: 22px;
   }
-  #tabbar .brand span {
-    font-family: Newsreader, Georgia, serif;
+  /* folded: the small tu square; open: the whole name takes its place */
+  #tabbar .brand {
+    position: relative;
   }
-  #tabbar .brand span,
+  #tabbar .brand .tu {
+    transition: opacity 0.2s;
+  }
+  #tabbar .brand .word {
+    position: absolute;
+    left: 10px;
+    height: 27px;
+  }
+  #tabbar.wide .brand .tu,
+  .setup #tabbar .brand .tu {
+    opacity: 0;
+  }
+  #tabbar .brand .word,
   #tabbar button > span:not(.dot) {
     opacity: 0;
     transition: opacity 0.2s;
@@ -2108,7 +2119,7 @@ a.row {
     background: rgba(255, 255, 255, 0.94);
     box-shadow: 18px 0 50px -20px rgba(20, 20, 30, 0.28);
   }
-  #tabbar.wide .brand span,
+  #tabbar.wide .brand .word,
   #tabbar.wide button > span:not(.dot) {
     opacity: 1;
   }
@@ -2127,7 +2138,7 @@ a.row {
     width: auto;
     margin: 0;
   }
-  .setup #tabbar .brand span {
+  .setup #tabbar .brand .word {
     opacity: 1;
   }
   .setup #tabbar button {
