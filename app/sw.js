@@ -1,5 +1,5 @@
 // Keeps TutorU working with a weak signal: saves the app's files and uses them when there is no connection.
-const CACHE = 'tutoru-3cd710395d';
+const CACHE = 'tutoru-3cd2c85fa0';
 const FILES = ['./', 'index.html', 'styles.css', 'app.js', 'tutor.js', 'tas.js', 'wall.js', 'catalog.js', 'config.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/logo.svg',
   'https://cdn.jsdelivr.net/npm/lucide@1.61.0/dist/umd/lucide.min.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });

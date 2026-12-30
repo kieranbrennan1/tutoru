@@ -223,6 +223,7 @@ textarea.in { height: 100px; padding: 13px 16px; resize: vertical; line-height: 
 .card .go[disabled] { opacity: .5; pointer-events: none; }
 .card .alt { text-align: center; color: var(--muted); font-size: 15px; margin-top: 16px; }
 .card .alt button, .codelinks button { color: var(--red); font-weight: 600; }
+.card .alt.info { margin-top: 8px; font-size: 14px; } .card .alt.info a { text-decoration: underline; text-underline-offset: 3px; }
 .codelinks { display: flex; justify-content: space-between; margin-top: 16px; font-size: 14.5px; }
 .codelinks button[disabled] { color: var(--muted); cursor: default; }
 .testcode { background: var(--chip); border-radius: 12px; padding: 10px 14px; font-size: 14px; color: var(--muted); margin-top: 16px; text-align: center; }
@@ -444,7 +445,7 @@ textarea.in { height: 100px; padding: 13px 16px; resize: vertical; line-height: 
   </div>
 </section>
 <section class="end"><div class="wrap" data-reveal><h2>Get help with<br><em>your class.</em></h2><a class="pill red mag" href="#signup" data-auth="signup">Find my tutor<span class="ar">→</span></a></div></section>
-<footer><div class="wrap"><span>© 2026 TutorU</span><a href="#top">tutoruapp.com</a></div></footer>
+<footer><div class="wrap"><span>© 2026 TutorU</span><a href="privacy.html">Privacy</a></div></footer>
 
 <script src="https://cdn.jsdelivr.net/npm/motion@15.0.3/dist/motion.js"></script>
 <script>
@@ -798,7 +799,8 @@ textarea.in { height: 100px; padding: 13px 16px; resize: vertical; line-height: 
       <div><label class="fl" for="a_last">Last name</label><input class="in" id="a_last" placeholder="Last" value="${esc(A.last)}" autocomplete="family-name"></div></div>
       ${emailField()}${pwField('Password', 'new-password', 'At least 8 characters')}${err()}
       <button class="pill red go" data-a="send" ${A.busy ? 'disabled' : ''}>${A.busy ? 'Sending…' : 'Email me a code'}</button>
-      <p class="alt">Already have an account? <button data-a="mode" data-v="login">Log in</button></p>`,
+      <p class="alt">Already have an account? <button data-a="mode" data-v="login">Log in</button></p>
+      <p class="alt info"><a href="privacy.html">How we use your info</a></p>`,
     login: () => `${head('Welcome <em>back.</em>', 'Log in with your school email and password.')}
       ${emailField()}${pwField('Password', 'current-password', 'Your password')}
       <p class="forgot"><button data-a="mode" data-v="reset">Forgot password?</button></p>${err()}

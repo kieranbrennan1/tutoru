@@ -247,7 +247,7 @@ function accountGroup(switchLabel) {
       <div class="row"><span class="rt"><b>${esc(S.user.email)}</b><span>${ic('badge-check')}Email confirmed</span></span></div>
       ${S.admin ? `<button class="row kv" data-act="openApprove"><span class="rt"><b>Approve tutors</b></span>${ic('chevron-right', 'chev')}</button>` : ''}
       <button class="row kv" data-act="switchMode"><span class="rt"><b>${switchLabel}</b></span>${ic('chevron-right', 'chev')}</button></div>
-    <div class="group" style="margin-top:28px"><button class="row danger" data-act="signout">Sign out</button></div>`;
+    ${leaveGroup()}`;
 }
 
 /* ---------- tutor: before approval ---------- */

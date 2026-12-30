@@ -88,11 +88,13 @@ const byNum = (a, b) => num(a) - num(b) || a.localeCompare(b);
 
 /* ---------- TAs ---------- */
 const GEN_INDEX = {};
-let DB_HELPERS = null; // TAs and tutors from Supabase once signed in for real; null = sample data
-const allTAs = () => DB_HELPERS || HAND_TAS;
+let DB_HELPERS = null; // TAs and tutors from Supabase once signed in for real; null = not loaded yet (sample people in the demo)
+// made-up people and reviews only ever show in the demo (config.js), never to a real visitor: fake reviews are illegal (FTC, 16 CFR 465)
+const SAMPLES = (window.TUTORU_CONFIG || {}).emailReady === false;
+const allTAs = () => DB_HELPERS || (SAMPLES ? HAND_TAS : []);
 function tasFor(code) {
   const hand = allTAs().filter((t) => t.courses.includes(code) && t.id !== S.mine);
-  const list = hand.length || DB_HELPERS ? hand : generatedTAs(code, course(code).title);
+  const list = hand.length || DB_HELPERS || !SAMPLES ? hand : generatedTAs(code, course(code).title);
   list.forEach((t) => {
     if (t.id.startsWith('g-')) GEN_INDEX[t.id] = t;
   });
@@ -640,6 +642,7 @@ function signupStep() {
       <p class="err" id="siErr">${esc(AUTH.err)}</p>
       <button class="btn primary block" data-act="sendCode" ${AUTH.busy ? 'disabled' : ''}>${AUTH.busy ? 'Sending...' : 'Email me a code'}</button>
       <p class="fine">Already have an account? <button class="swap" data-act="authMode" data-m="login">Log in</button></p>
+      <p class="fine"><a href="../privacy.html">How we use your info</a></p>
     </div>
   </div>`;
 }
@@ -839,7 +842,7 @@ function classScreen(code, f = 'all', back = 'Classes') {
 }
 function taScreen(id, code, back) {
   const t = T(id),
-    rv = DB_HELPERS ? REVIEWS[id] || [] : [0, 1].map((i) => REVIEW_POOL[(hashStr(id) + i * 2) % REVIEW_POOL.length]).map(([body, who]) => ({ stars: 5, body, when: `${who} · ${code}` })); // only the demo has sample reviews
+    rv = DB_HELPERS || !SAMPLES ? REVIEWS[id] || [] : [0, 1].map((i) => REVIEW_POOL[(hashStr(id) + i * 2) % REVIEW_POOL.length]).map(([body, who]) => ({ stars: 5, body, when: `${who} · ${code}` })); // only the demo has sample reviews
   return `${nav(back, t.name)}<div class="ta-head">${av(t, 92)}<h1>${t.name}</h1>
     <span class="badge ${t.kind}">${t.kind === 'ta' ? ic('badge-check') + 'Course TA' : ic('graduation-cap') + 'Tutor'}</span><p class="sub">${esc(t.year)}</p></div>
     <div class="stats"><div><b>${t.reviews ? t.rating.toFixed(1) : 'New'}</b><span>${t.reviews ? plural(t.reviews, 'review') : 'no reviews yet'}</span></div><div><b>${t.sessions}</b><span>sessions</span></div><div><b>${price(t).replace('/hr', '')}</b><span>${t.rate ? 'per hour' : 'office hours'}</span></div></div>
@@ -906,8 +909,17 @@ function profile() {
         ? `<div class="row has-sq"><span class="sq" style="background:var(--ok)">${ic('hourglass')}</span><span class="rt"><b>Tutor application</b><span>${S.tutor.cid} · ${S.tutor.status === 'rejected' ? 'not approved' : 'in review'}</span></span></div>`
         : `<button class="row has-sq" data-act="becomeTutor"><span class="sq" style="background:var(--accent)">${ic('graduation-cap')}</span><span class="rt"><b>Become a tutor</b><span>Got an A? Get paid to help.</span></span>${ic('chevron-right', 'chev')}</button>`
     }</div>
-    <div class="group" style="margin-top:28px"><button class="row danger" data-act="signout">Sign out</button></div>`;
+    ${leaveGroup()}`;
 }
+// the end of Profile and of a tutor's Account
+const leaveGroup = () => `<div class="group" style="margin-top:28px"><a class="row kv" href="../privacy.html"><span class="rt"><b>Privacy</b></span>${ic('chevron-right', 'chev')}</a>
+      <button class="row danger" data-act="signout">Sign out</button></div>
+    <button class="leave" data-act="askDelete">Delete account</button>`;
+const DEL = { busy: false, err: '', at: 0 };
+const deleteHTML = () => `<div class="grabber"></div><div class="sh-head"><span class="rt"><b>Delete your account?</b></span><button class="x" data-act="closeSheet" aria-label="Close">${ic('x')}</button></div>
+    <p class="hint">This removes your account, classes, sessions, chats and reviews${S.mine || S.tutor ? ', and your tutor listing' : ''}. Upcoming sessions are cancelled. You can't undo it.</p>
+    <p class="err" role="alert">${esc(DEL.err)}</p>
+    <button class="btn primary block" style="margin-top:8px" data-act="deleteAccount" ${DEL.busy ? 'disabled' : ''}>${DEL.busy ? 'Deleting...' : 'Delete my account'}</button>`;
 
 /* ---------- sheets ---------- */
 let B = null,
@@ -1092,7 +1104,7 @@ const ACT = {
     Object.assign(AUTH, { mode: 'welcome', step: 'email', busy: false, err: '', first: '', last: '', email: '', pw: '', showPw: false, testCode: '' });
     if (LIVE)
       try {
-        await DB.load();
+        if (!(await DB.load())) return ACT.signout();
       } catch (e) {
         console.error(e);
         save();
@@ -1292,6 +1304,30 @@ const ACT = {
   async retry() {
     setRoot(loadingScreen);
     await boot();
+  },
+  askDelete() {
+    Object.assign(DEL, { busy: false, err: '', at: Date.now() });
+    openSheet(deleteHTML());
+  },
+  // the database removes everything that belongs to them (supabase/2026-12-29-delete-account.sql)
+  async deleteAccount() {
+    if (DEL.busy || Date.now() - DEL.at < 1200) return; // a double-tap on Delete account must never land here
+    Object.assign(DEL, { busy: true, err: '' });
+    setSheet(deleteHTML());
+    try {
+      if (LIVE) {
+        const { error } = await (await sbClient()).rpc('tutoru_delete_me');
+        if (error) throw error;
+      }
+    } catch (e) {
+      console.error(e);
+      Object.assign(DEL, { busy: false, err: "That didn't work, so your account is still here. Check your connection and try again." });
+      return sheetEl && setSheet(deleteHTML());
+    }
+    DEL.busy = false;
+    closeSheet(true);
+    ACT.signout();
+    toast('Your account is deleted.');
   },
   signout() {
     DB.stop();
@@ -1527,6 +1563,11 @@ const DB = {
     if (stale()) return 'stale';
     const err = [p, h, b, m, a].find((r) => r.error);
     if (err) throw err.error;
+    if (!p.data) {
+      // deleted on another device: sign this one out too, so nothing of theirs stays here
+      await c.auth.signOut({ scope: 'local' }).catch(() => {});
+      return false;
+    }
     const mine = h.data.find((r) => r.user_id === DB.uid && r.approved);
     S.mine = mine ? mine.id : null;
     DB_HELPERS = h.data.filter((r) => r.approved && !r.sample).map((r) => ({
@@ -1547,7 +1588,6 @@ const DB = {
       hours: goodHours(r.hours),
       formats: ['In person', 'Zoom'].filter((f) => (r.formats || ['In person']).includes(f)),
     }));
-    if (!p.data) throw new Error('No profile for this account');
     const pr = p.data;
     S.user = { id: pr.email.split('@')[0], email: pr.email, role: pr.role, name: session.user.user_metadata?.name || '', verified: true };
     S.admin = !!pr.is_admin;
