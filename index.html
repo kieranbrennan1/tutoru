@@ -2,6 +2,17 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script>
+// The app also shows plain tutoruapp.com in the address (owner, 2026-12-30). A refresh, or Back, on one of its steps lands here:
+// that step carries the app page's name, so go straight back in. The app's logo comes here through /?home, tidied up at once.
+(() => {
+  const app = (history.state || {}).app;
+  if (/^(classes|messages|profile|today|listing|start)$/.test(app)) {
+    document.documentElement.style.visibility = 'hidden';
+    location.replace('/' + app + location.search + location.hash);
+  } else if (location.search === '?home') history.replaceState(null, '', '/');
+})();
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TutorU · Find a tutor for your class</title>
 <link rel="icon" href="icon.png">
@@ -638,7 +649,7 @@ textarea.in { height: 100px; padding: 13px 16px; resize: vertical; line-height: 
 (() => {
   const CFG = window.TUTORU_CONFIG || {};
   const LIVE = !!(CFG.supabaseUrl && CFG.supabaseKey && CFG.emailReady);
-  const LEN = CFG.codeLength || 6, WAIT = 60, APP = 'app/', KEY = 'officehours-v1';
+  const LEN = CFG.codeLength || 6, WAIT = 60, APP = 'start', CLASSES = 'classes', KEY = 'officehours-v1';
   const RATES = [0, 10, 15, 20, 25, 30], MAX_RATE = 200; // whole dollars, up to what the database takes
   const A = { view: 'school', mode: 'signup', school: null, later: '', sq: '', role: 'student', first: '', last: '', email: '', pw: '', showPw: false, id: '', err: '', busy: false, sentAt: 0, testCode: '',
     cid: '', grade: 'A', rate: 20, own: '', bio: '', find: '',
@@ -924,7 +935,7 @@ textarea.in { height: 100px; padding: 13px 16px; resize: vertical; line-height: 
     if (mode === 'classes') mode = 'signup'; // My classes: logged in goes straight there, anyone else signs up first
     if (signedIn()) {
       const s = stored();
-      if (s.user.role === 'tutor' || !needsSetup(s)) return (location.href = mode === 'tutor' ? APP : APP + '#classes'); // My classes and Find my tutor open the Classes page
+      if (s.user.role === 'tutor' || !needsSetup(s)) return (location.href = mode === 'tutor' ? APP : CLASSES); // My classes and Find my tutor open the Classes page
       startSetup(s);
     } else {
       if (mode !== 'login') Object.assign(A, { role: mode === 'tutor' ? 'tutor' : 'student' });
@@ -948,8 +959,8 @@ textarea.in { height: 100px; padding: 13px 16px; resize: vertical; line-height: 
     const s = stored(), tutors = !!s.mine || s.user.role === 'tutor' || !!(s.tutor && s.tutor.status !== 'rejected');
     document.querySelectorAll('[data-auth="tutor"]').forEach((a) => (a.hidden = tutors));
     const b = document.querySelector('.navbtns');
-    // #classes: always the Classes page, whatever page was open in the app last (his ask 2026-12-29)
-    b.innerHTML = '<a class="pill red" href="app/#classes">My classes<span class="ar">→</span></a>';
+    // /classes: always the Classes page, whatever page was open in the app last (his ask 2026-12-29)
+    b.innerHTML = `<a class="pill red" href="${CLASSES}">My classes<span class="ar">→</span></a>`;
   };
 
   // after the code: the app reads this to know who signed in (with email on, it also finds the same account's session)

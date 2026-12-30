@@ -39,6 +39,14 @@
   scrollbar-width: thin;
   scrollbar-color: var(--line) transparent;
 }
+/* Suggested TAs: the class is what people look for, so it's nearly as big as the name (owner, 2026-12-30) */
+.msgcols .thread .rt .for {
+  margin-top: 2px;
+  color: var(--text);
+  font-size: clamp(17px, 1.35vw, 24px);
+  font-weight: 500;
+  line-height: 1.25;
+}
 @media (max-width: 819px) {
   .screen:has(.msgcols)::after {
     height: calc(var(--bot) + 88px);

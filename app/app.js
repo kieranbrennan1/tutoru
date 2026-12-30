@@ -343,8 +343,22 @@ function syncChrome() {
   $app.classList.toggle('down', top.scrollTop > 8); // and goes once the page is scrolled under it
   document.getElementById('topcover').classList.toggle('on', !top.classList.contains('pushed') && top.scrollTop > 8);
   drawTabs();
+  syncAddress();
   askRating();
 }
+// The address only says tutoruapp.com, on every page (owner, 2026-12-30). Which page is open is kept in the browser's history
+// (state.app) instead, so refresh and back still work: see the first script in app/index.html (it sets NAMED) and in
+// website/wow/3-wall.html. Every history step the app makes has to go through step(), or a refresh there opens the website.
+const PLACES = { classes: 'classes', messages: 'messages', profile: 'profile', today: 'today', tmsgs: 'messages', listing: 'listing' };
+let linked = false; // true once the address they came in on has been read (boot)
+const step = (state) => history.pushState({ app: (history.state && history.state.app) || 'start', ...state }, '');
+function syncAddress() {
+  if (!NAMED || !linked || !cur()) return;
+  const setup = !S.user || (tutorView() && !S.mine) || !!stack[0].querySelector('.onboard'); // signing in or setting up
+  const app = setup ? 'start' : PLACES[S.tab] || 'classes';
+  if ((history.state || {}).app !== app) history.replaceState({ ...history.state, app }, '');
+}
+window.addEventListener('popstate', () => setTimeout(syncAddress)); // an older step may still hold another page's name
 function setRoot(fn, args = []) {
   if (stack.length > 1) history.go(1 - stack.length); // the browser's back button starts again from here
   stack.splice(0).forEach((s) => s.remove());
@@ -368,7 +382,7 @@ function push(fn, ...args) {
     prev.inert = true; // a covered page takes no clicks
   }
   if (el.querySelector('.chat')) el.scrollTop = 1e6;
-  history.pushState({ depth: stack.length - 1 }, '');
+  step({ depth: stack.length - 1 });
   syncChrome();
 }
 // one screen takes the place of another; the browser's back button still goes to the one underneath
@@ -414,7 +428,7 @@ function popAll() {
 window.addEventListener('popstate', (e) => {
   const depth = (e.state && e.state.depth) || 0;
   if (sheetEl && depth === stack.length - 1 && !(e.state && e.state.sheet) && Date.now() - sheetBack > 300) {
-    if (sheetHeld) return history.pushState({ depth, sheet: true }, '');
+    if (sheetHeld) return step({ depth, sheet: true });
     sheetStep = false;
     return closeSheet();
   }
@@ -424,7 +438,7 @@ window.addEventListener('popstate', (e) => {
         sheetStep = false;
         closeSheet();
       }
-      return history.pushState({ depth: stack.length - 1, sheet: !!sheetEl }, '');
+      return step({ depth: stack.length - 1, sheet: !!sheetEl });
     }
     while (stack.length - 1 > depth) pop(true);
   }
@@ -461,7 +475,7 @@ function drawTabs() {
   const dot = (k) =>
     (k === 'messages' || k === 'tmsgs') && unread ? unread : k === 'today' && asks ? asks : 0;
   // the logo shows on a computer and always goes to the website's home page
-  const logo = `<a class="brand" href="../" aria-label="TutorU home page"><img class="tu" src="icons/tu.svg" alt=""><img class="word" src="icons/wordmark.svg" alt=""></a>`;
+  const logo = `<a class="brand" href="../?home" aria-label="TutorU home page"><img class="tu" src="icons/tu.svg" alt=""><img class="word" src="icons/wordmark.svg" alt=""></a>`;
   const html = logo + (tv ? TTABS : TABS)
     .map(([k, i, l]) => `<button class="t-${k} ${S.tab === k ? 'on' : ''}" ${S.tab === k ? 'aria-current="page"' : ''} data-act="tab" data-k="${k}">${ic(i)}<span>${l}</span>${dot(k) ? `<span class="dot">${dot(k)}</span>` : ''}</button>`)
     .join('');
@@ -579,22 +593,30 @@ const RESEND_WAIT = 60;
 // Signing up starts with their school (schools.js; owner, 2026-12-29); later: the one they picked that isn't open yet.
 const AUTH = { mode: 'welcome', step: 'email', school: null, later: '', role: 'student', asked: false, first: '', last: '', email: '', pw: '', showPw: false, id: '', sentAt: 0, busy: false, err: '', testCode: '' };
 const fullName = () => `${AUTH.first.trim()} ${AUTH.last.trim()}`.trim();
-// The website's Log in and Sign up buttons open app/#login and app/#signup (#tutor = sign up as a tutor).
+// Links ending in #login, #signup or #tutor (sign up as a tutor) open that form.
 function authFromLink() {
   const h = location.hash.slice(1);
   if (!['login', 'signup', 'tutor'].includes(h)) return;
   AUTH.mode = h === 'login' ? 'login' : 'signup';
   if (h === 'tutor') Object.assign(AUTH, { role: 'tutor', asked: true });
-  history.replaceState(null, '', location.pathname + location.search);
-}
-// The website's My classes button opens app/#classes: always the Classes page, never the page that was open last.
-// Someone who both tutors and takes classes gets their student side; a tutor with no classes gets Today.
-function classesFromLink() {
-  if (location.hash !== '#classes') return;
   history.replaceState(history.state, '', location.pathname + location.search);
+}
+// The door they came in by picks the page: /messages opens Messages, and so on. The website's My classes button opens /classes: always the
+// Classes page, never the page that was open last (app/#classes is the older link). Someone who both tutors and takes classes
+// gets their student side there; a tutor with no classes gets Today. A page they don't have leaves them where they were.
+function pageFromLink() {
+  const old = location.hash === '#classes',
+    page = old ? 'classes' : NAMED ? history.state.app : location.pathname.split('/').pop();
+  if (old) history.replaceState(history.state, '', location.pathname + location.search);
   if (!S.user) return;
-  if (tutorView() && S.classes.length) S.mode = 'student';
-  S.tab = tutorView() ? 'today' : 'classes';
+  if (page === 'classes') {
+    if (tutorView() && S.classes.length) S.mode = 'student';
+    S.tab = tutorView() ? 'today' : 'classes';
+  } else {
+    const tab = (tutorView() ? TTABS : TABS).find(([k]) => PLACES[k] === page);
+    if (!tab) return;
+    S.tab = tab[0];
+  }
   save();
 }
 // Keeps what was typed when the screen redraws.
@@ -893,7 +915,7 @@ function classesStep(fromProfile) {
 
 /* ---------- main screens ---------- */
 // on a phone the logo sits at the top of each main page (on a computer it's in the left bar); both go to the website's home page
-const phoneLogo = '<a class="mbrand" href="../" aria-label="TutorU home page"><img src="icons/wordmark.svg" alt=""></a>';
+const phoneLogo = '<a class="mbrand" href="../?home" aria-label="TutorU home page"><img src="icons/wordmark.svg" alt=""></a>';
 // one of the people who can help, small enough to sit inside their class
 const helperRow = (t, code) =>
   `<button class="who1" data-act="openTA" data-id="${t.id}" data-cid="${code}">${av(t, 30)}<span class="rt"><b>${esc(first(t))} ${esc((t.name.split(' ').slice(1).pop() || '').slice(0, 1).replace(/.$/, '$&.'))}</b><span>${t.reviews ? `<span class="st1">${ic('star')}${t.rating.toFixed(1)}</span>` : 'New'} · ${price(t)}</span></span></button>`;
@@ -910,7 +932,7 @@ function home() {
         }${n > 2 && ts.length ? `<button class="all" data-act="openClass" data-id="${code}">See all ${n}</button>` : ''}</div>`;
       })
       .join('')}</div>
-    <section class="mine"><div class="a-title"><h2>Sessions</h2></div>${sessionsPart()}</section></div>
+    <section class="mine"><div class="a-title"><h2>Upcoming sessions</h2></div>${sessionsPart()}</section></div>
     <div class="js-results"></div>`;
 }
 function classScreen(code, f = 'all', back = 'Classes') {
@@ -956,14 +978,14 @@ function inbox() {
     open = [...S.sessions.filter((s) => T(s.ta)).map((s) => [T(s.ta), s.cid]), ...myTAs()].filter(([t]) => !seen.has(t.id) && seen.add(t.id)).sort((a, b) => byStars(a[0], b[0])),
     empty = S.classes.filter((c) => !tasFor(c).length && LISTS.loaded(c));
   const newRow = ([t, c]) =>
-    `<button class="row thread" data-act="message" data-id="${t.id}" data-cid="${c}">${av(t, 48)}<span class="rt"><b>${esc(t.name)}</b><span>${t.kind === 'ta' ? 'Course TA' : 'Tutor'}, ${esc(shortName(c))}</span></span><span class="rating">${t.reviews ? ic('star') + t.rating.toFixed(1) : 'New'}</span><span class="say">Message</span></button>`;
+    `<button class="row thread" data-act="message" data-id="${t.id}" data-cid="${c}">${av(t, 48)}<span class="rt"><b>${esc(t.name)}</b><span class="for">${esc(shortName(c))}</span></span><span class="rating">${t.reviews ? ic('star') + t.rating.toFixed(1) : 'New'}</span><span class="say">Message</span></button>`;
   const waitRow = (code) => {
     const c = course(code);
     return `<button class="row has-sq" data-act="openClass" data-id="${code}">${callNo(code)}<span class="rt"><b>${esc(shortName(c.code))}</b><span>No tutor yet. You can message them here once one joins.</span></span>${ic('chevron-right', 'chev')}</button>`;
   };
   return `${phoneLogo}<header class="lt"><h1>Messages</h1></header>
     <div class="msgcols"><section>
-    <h2 class="glabel">Suggested${open.length ? ' <span>Highest rated for your classes</span>' : ''}</h2><div class="scrolls">
+    <h2 class="glabel">Suggested TAs${open.length ? ' <span>Highest rated for your classes</span>' : ''}</h2><div class="scrolls">
     ${open.length ? `<div class="group">${open.map(newRow).join('')}</div>` : ''}
     ${empty.length ? `${open.length ? '<h2 class="glabel">Your other classes</h2>' : ''}<div class="group">${empty.map(waitRow).join('')}</div>` : ''}
     ${open.length || empty.length ? '' : '<div class="group pad muted">You have a chat with everyone in your classes.</div>'}</div></section>
@@ -1059,7 +1081,7 @@ function openSheet(html, held = false) {
   sheetEl.innerHTML = html;
   $app.append(scrimEl, sheetEl);
   behindSheet(true);
-  if (!sheetStep) history.pushState({ depth: stack.length - 1, sheet: true }, '');
+  if (!sheetStep) step({ depth: stack.length - 1, sheet: true });
   sheetStep = true;
   icons();
   sheetEl.getBoundingClientRect();
@@ -1772,7 +1794,7 @@ window.addEventListener('pointerup', () => {
   setTimeout(() => (dragging = false), 50);
 });
 
-if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register(NAMED ? '../sw.js' : 'sw.js').catch(() => {});
 /* ---------- Supabase: the shared database (only when real sign-in emails are on) ---------- */
 const REVIEWS = {}; // helper id -> the reviews students left
 // Tutors type some of this themselves, so only well-formed values reach the page.
@@ -2036,7 +2058,7 @@ window.addEventListener('online', () => DB.refresh());
 setInterval(() => !document.hidden && DB.live && DB.live.state !== 'joined' && DB.refresh(), 60000);
 
 async function boot() {
-  history.replaceState({ depth: 0 }, '');
+  history.replaceState({ ...(NAMED && { app: (history.state && history.state.app) || 'start' }), depth: 0 }, '');
   if (LIVE && S.user) {
     setRoot(loadingScreen);
     const mine = S.unsaved && Date.now() - S.unsaved.at < 864e5 && { uid: S.unsaved.uid, major: S.major, minor: S.minor, classes: S.classes, year: S.year }; // changed, then left before it saved
@@ -2054,7 +2076,8 @@ async function boot() {
     save();
   }
   if (!S.user) authFromLink();
-  classesFromLink();
+  pageFromLink();
+  linked = true;
   start();
 }
 boot();

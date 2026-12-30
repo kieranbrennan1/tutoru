@@ -3,7 +3,7 @@
   "short_name": "TutorU",
   "description": "Find a TA or tutor for any class.",
   "start_url": "./",
-  "scope": "./",
+  "scope": "../",
   "display": "standalone",
   "background_color": "#FBF9F4",
   "theme_color": "#FBF9F4",
